@@ -8,10 +8,26 @@ def test_consent_is_required(client):
     _, h = new_rider(client)
     r = client.post(
         f"{API}/trusted-contacts",
-        json={"name": "Sunita", "email": "s@example.com", "consent": False},
+        json={"name": "Sunita", "email": "s@example.com", "phone": "+919876543210", "consent": False},
         headers=h,
     )
     assert r.status_code == 422
+
+
+def test_phone_is_required_and_validated(client):
+    _, h = new_rider(client)
+    missing = client.post(
+        f"{API}/trusted-contacts",
+        json={"name": "Sunita", "email": "s@example.com", "consent": True},
+        headers=h,
+    )
+    assert missing.status_code == 422
+    too_long = client.post(
+        f"{API}/trusted-contacts",
+        json={"name": "Sunita", "email": "s@example.com", "phone": "999999999999999999", "consent": True},
+        headers=h,
+    )
+    assert too_long.status_code == 422
 
 
 def test_create_list_mask_update_delete(client, sns):
@@ -29,7 +45,10 @@ def test_create_list_mask_update_delete(client, sns):
     assert sns.subscriptions == {}  # unsubscribed
 
 
-def test_sms_is_disabled_by_default(client):
+def test_sms_is_disabled_by_default(client, use_settings):
+    base = get_settings()
+    assert base.model_fields["notify"].default_factory().sms_enabled is False
+    use_settings(base.model_copy(update={"notify": base.notify.model_copy(update={"sms_enabled": False})}))
     _, h = new_rider(client)
     r = client.post(
         f"{API}/trusted-contacts",
@@ -43,13 +62,17 @@ def test_limits_and_duplicates(client):
     _, h = new_rider(client)
     add_contact(client, h, email="a@example.com")
     dup = client.post(
-        f"{API}/trusted-contacts", json={"name": "A", "email": "a@example.com", "consent": True}, headers=h
+        f"{API}/trusted-contacts",
+        json={"name": "A", "email": "a@example.com", "phone": "+919876501234", "consent": True},
+        headers=h,
     )
     assert dup.status_code == 409
     add_contact(client, h, email="b@example.com")
     add_contact(client, h, email="c@example.com")
     r = client.post(
-        f"{API}/trusted-contacts", json={"name": "D", "email": "d@example.com", "consent": True}, headers=h
+        f"{API}/trusted-contacts",
+        json={"name": "D", "email": "d@example.com", "phone": "+919876501234", "consent": True},
+        headers=h,
     )
     assert r.status_code == 409
 
@@ -90,7 +113,8 @@ def test_contacts_are_private_to_the_rider(client):
 def test_legacy_trusted_contact_endpoints_unchanged(client):
     rider_id, _ = new_rider(client)
     r = client.put(
-        f"{API}/riders/{rider_id}/trusted-contact", json={"name": "Bhai", "email": "bhai@example.com"}
+        f"{API}/riders/{rider_id}/trusted-contact",
+        json={"name": "Bhai", "phone": "+919876543210", "email": "bhai@example.com"},
     )
     assert r.status_code == 200 and r.json()["trusted_contact"]["name"] == "Bhai"
 

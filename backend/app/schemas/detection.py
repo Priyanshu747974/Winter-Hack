@@ -49,3 +49,21 @@ class DetectionOut(BaseModel):
     )
 
     model_config = {"from_attributes": True}
+
+
+class NearbyDetectionOut(BaseModel):
+    id: uuid.UUID
+    category: DetectionCategory
+    confidence: float
+    lat: float
+    lon: float
+    distance_m: float
+    detected_at: datetime
+    assessment: str = "possible_obstacle"
+    warning_text_en: str
+    warning_text_hi: str
+
+
+class NearbyDetectionsOut(BaseModel):
+    count: int
+    detections: list[NearbyDetectionOut]

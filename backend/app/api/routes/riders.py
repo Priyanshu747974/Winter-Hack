@@ -10,7 +10,14 @@ from app.core.zones import get_zone
 from app.models import Rider
 from app.repositories import alert_repo, rider_repo, shift_repo
 from app.schemas.alert import AlertOut
-from app.schemas.rider import RiderCreate, RiderCreatedOut, RiderOut, RiderUpdate, TrustedContact
+from app.schemas.rider import (
+    RiderCreate,
+    RiderCreatedOut,
+    RiderOut,
+    RiderUpdate,
+    TrustedContact,
+    TrustedContactOut,
+)
 from app.schemas.shift import ShiftLogOut
 
 router = APIRouter(prefix="/riders", tags=["riders"])
@@ -18,7 +25,7 @@ router = APIRouter(prefix="/riders", tags=["riders"])
 
 def rider_to_out(r: Rider) -> RiderOut:
     contact = (
-        TrustedContact(
+        TrustedContactOut(
             name=r.trusted_contact_name,
             phone=r.trusted_contact_phone,
             email=r.trusted_contact_email,

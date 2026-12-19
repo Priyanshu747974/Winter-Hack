@@ -22,7 +22,9 @@ from app.schemas.hazard import HazardCreate, HazardOut, ReportSource
 from app.schemas.voice import (
     CategoryCandidate,
     HazardParseOut,
+    ObstacleAlertIn,
     PhraseOut,
+    SpokenText,
     TranscriptIn,
     VoiceHazardOut,
     VoiceHazardSubmit,
@@ -31,7 +33,7 @@ from app.schemas.voice import (
 )
 from app.services import hazard_service, speech_service
 from app.services.risk_service import resolve_location
-from app.services.voice_phrases import CATEGORY_LABELS, PHRASES, confirmation_text
+from app.services.voice_phrases import CATEGORY_LABELS, PHRASES, confirmation_text, obstacle_alert_text
 
 router = APIRouter(prefix="/voice", tags=["voice (v0.3)"])
 
@@ -197,3 +199,17 @@ def submit_voice_hazard(
         suggested_category=suggested,
         confirmation=voice.phrase("hazard_saved", language),
     )
+
+
+@router.post(
+    "/obstacle-alert",
+    response_model=SpokenText,
+    summary="Spoken Hindi/English warning for a detected or nearby obstacle",
+)
+def obstacle_alert(body: ObstacleAlertIn, voice: VoiceDep) -> SpokenText:
+    """Returns spoken audio (Amazon Polly when enabled, otherwise browser speech fallback)."""
+    text = obstacle_alert_text(
+        body.category, body.distance_m, body.language.value, low_visibility=body.low_visibility
+    )
+    key = f"obstacle_{body.category}_{'lowvis' if body.low_visibility else 'std'}"
+    return voice.speak(key, text, body.language.value, with_audio=True)

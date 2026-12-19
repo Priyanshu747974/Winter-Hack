@@ -34,6 +34,7 @@ def to_out(c: TrustedContact) -> ContactOut:
         relationship=c.relationship,
         channel=c.channel,
         destination_masked=mask_destination(c.channel, c.destination),
+        phone_masked=mask_destination("sms", c.phone) if c.phone else None,
         verification_status=c.verification_status,
         notify_on=c.notify_on,
         consent_at=c.consent_at,
@@ -81,7 +82,7 @@ def create(
     existing = safety_repo.contacts_for_rider(db, rider.id)
     if len(existing) >= settings.notify.max_contacts:
         raise ConflictError(f"A rider can have at most {settings.notify.max_contacts} trusted contacts")
-    destination = (data.email or "").strip().lower() if data.channel == "email" else (data.phone or "")
+    destination = (data.email or "").strip().lower() if data.channel == "email" else data.phone
     if any(c.destination == destination and c.channel == data.channel for c in existing):
         raise ConflictError("This contact is already registered")
     c = TrustedContact(
@@ -90,6 +91,7 @@ def create(
         relationship=data.relationship,
         channel=data.channel.value,
         destination=destination,
+        phone=data.phone,
         verification_status="unverified",
         notify_on=[n.value for n in data.notify_on],
         consent_at=now,
@@ -119,6 +121,8 @@ def update(db: Session, rider: Rider, contact_id, data: ContactUpdate) -> Truste
     for key, value in changes.items():
         if value is not None:
             setattr(c, key, value)
+            if key == "phone" and c.channel == "sms":
+                c.destination = value
     safety_repo.audit(
         db, rider.id, None, "contact_updated", {"contact_id": str(c.id), "fields": sorted(changes)}
     )

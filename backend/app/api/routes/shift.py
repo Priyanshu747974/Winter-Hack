@@ -90,22 +90,41 @@ async def shift_plan(
 def start_shift_log(db: DbDep, body: ShiftLogCreate) -> ShiftLog:
     if rider_repo.get(db, body.rider_id) is None:
         raise NotFoundError(f"Rider {body.rider_id} not found")
-    z = get_zone(body.zone_id)
-    if z is None:
-        raise NotFoundError(f"Unknown zone '{body.zone_id}'")
+    zone_id: str | None = None
+    lat = body.lat
+    lon = body.lon
+    location_name = body.location_name.strip() if body.location_name else None
+    if body.zone_id:
+        z = get_zone(body.zone_id)
+        if z is None:
+            raise NotFoundError(f"Unknown zone '{body.zone_id}'")
+        zone_id = z.id
+        lat = z.lat if lat is None else lat
+        lon = z.lon if lon is None else lon
+        location_name = location_name or z.name
+    elif lat is None or lon is None:
+        raise ValidationFailedError("Give either 'zone_id' or both 'lat' and 'lon'.")
+    else:
+        location_name = location_name or f"{lat:.4f}, {lon:.4f}"
     return shift_repo.add(
         db,
         ShiftLog(
             rider_id=body.rider_id,
-            zone_id=z.id,
+            zone_id=zone_id,
+            lat=lat,
+            lon=lon,
+            location_name=location_name,
             started_at=body.started_at or datetime.now(UTC),
         ),
     )
 
 
 @router.post("/logs/{log_id}/end", response_model=ShiftLogOut, summary="End a shift log")
-def end_shift_log(db: DbDep, log_id: uuid.UUID, body: ShiftLogEnd | None = None) -> ShiftLog:
-    """Close the shift and attach a proof-of-conditions summary from stored risk scores."""
+async def end_shift_log(
+    db: DbDep, svc: RiskServiceDep, log_id: uuid.UUID, body: ShiftLogEnd | None = None
+) -> ShiftLog:
+    """Close the shift and attach a proof-of-conditions summary from stored risk scores
+    (for seeded zones) or live coordinates snapshot (for any location in India)."""
     log = shift_repo.get(db, log_id)
     if log is None:
         raise NotFoundError(f"Shift log {log_id} not found")
@@ -115,13 +134,17 @@ def end_shift_log(db: DbDep, log_id: uuid.UUID, body: ShiftLogEnd | None = None)
     if ended <= log.started_at:
         raise ValidationFailedError("ended_at must be after started_at")
 
-    rows = risk_repo.list_between(
-        db,
-        log.zone_id,
-        log.started_at.replace(minute=0, second=0, microsecond=0),
-        ended,
-    )
     log.ended_at = ended
+    rows = (
+        risk_repo.list_between(
+            db,
+            log.zone_id,
+            log.started_at.replace(minute=0, second=0, microsecond=0),
+            ended,
+        )
+        if log.zone_id
+        else []
+    )
     if rows:
         worst = max(rows, key=lambda r: r.ride_risk)
         log.worst_ride_risk = worst.ride_risk
@@ -149,6 +172,31 @@ def end_shift_log(db: DbDep, log_id: uuid.UUID, body: ShiftLogEnd | None = None)
                 default=None,
             ),
         }
+    elif log.lat is not None and log.lon is not None:
+        try:
+            loc = resolve_location(None, log.lat, log.lon)
+            a = await svc.current(loc)
+            log.worst_ride_risk = a.ride_risk
+            log.worst_level = a.level.value
+            log.conditions = {
+                "hours_recorded": 1,
+                "risky_hours": []
+                if a.level.value == "green"
+                else [
+                    {
+                        "hour": a.valid_hour.isoformat() if a.valid_hour else ended.isoformat(),
+                        "level": a.level.value,
+                        "dominant": a.dominant,
+                        "ride_risk": a.ride_risk,
+                        "visibility_m": a.inputs.visibility_m,
+                        "feels_like_riding_c": a.feels_like_riding_c,
+                    }
+                ],
+                "min_visibility_m": a.inputs.visibility_m,
+                "min_feels_like_c": a.feels_like_riding_c,
+            }
+        except Exception:  # noqa: BLE001
+            log.conditions = {"hours_recorded": 0, "note": "Live snapshot unavailable when shift ended"}
     else:
         log.conditions = {
             "hours_recorded": 0,

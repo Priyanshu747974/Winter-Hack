@@ -6,6 +6,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.common import NormalizedEmail, NormalizedPhone, TrimmedStr
+
 
 class ContactChannel(StrEnum):
     email = "email"
@@ -18,16 +20,14 @@ class NotifyOn(StrEnum):
     manual_sos = "manual_sos"
 
 
-EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
-E164_RE = r"^\+[1-9][0-9]{7,14}$"
-
-
 class ContactCreate(BaseModel):
-    name: str = Field(..., min_length=1, max_length=80)
-    relationship: str | None = Field(None, max_length=40, examples=["brother"])
+    name: TrimmedStr = Field(..., min_length=1, max_length=80)
+    relationship: TrimmedStr | None = Field(None, max_length=40, examples=["brother"])
     channel: ContactChannel = ContactChannel.email
-    email: str | None = Field(None, max_length=254, pattern=EMAIL_RE)
-    phone: str | None = Field(None, pattern=E164_RE, description="E.164, e.g. +919876543210 (SMS only)")
+    email: NormalizedEmail | None = Field(None, max_length=254)
+    phone: NormalizedPhone = Field(
+        ..., description="Required phone number normalized to E.164 (e.g. +919876543210)"
+    )
     notify_on: list[NotifyOn] = Field(default_factory=lambda: list(NotifyOn))
     consent: bool = Field(..., description="Rider confirms this person may be notified (required: true)")
 
@@ -35,16 +35,15 @@ class ContactCreate(BaseModel):
     def _destination(self):
         if self.channel == ContactChannel.email and not self.email:
             raise ValueError("email is required for channel 'email'")
-        if self.channel == ContactChannel.sms and not self.phone:
-            raise ValueError("phone is required for channel 'sms'")
         if not self.notify_on:
             raise ValueError("notify_on must name at least one event")
         return self
 
 
 class ContactUpdate(BaseModel):
-    name: str | None = Field(None, min_length=1, max_length=80)
-    relationship: str | None = Field(None, max_length=40)
+    name: TrimmedStr | None = Field(None, min_length=1, max_length=80)
+    relationship: TrimmedStr | None = Field(None, max_length=40)
+    phone: NormalizedPhone | None = None
     notify_on: list[NotifyOn] | None = Field(None, min_length=1)
     is_active: bool | None = None
 
@@ -55,6 +54,7 @@ class ContactOut(BaseModel):
     relationship: str | None
     channel: ContactChannel
     destination_masked: str
+    phone_masked: str | None = None
     verification_status: str
     notify_on: list[NotifyOn]
     consent_at: datetime

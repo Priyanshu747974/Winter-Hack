@@ -72,7 +72,7 @@ def test_upgrade_downgrade_upgrade(scratch_db):
         )
     alembic(scratch_db, "upgrade", "head")
     assert tables(scratch_db) >= V02_TABLES | V03_TABLES
-    alembic(scratch_db, "downgrade", "-1")
+    alembic(scratch_db, "downgrade", "f8a7cc9d30ac")
     after = tables(scratch_db)
     assert after >= V02_TABLES and not (V03_TABLES & after)
     with eng.connect() as conn:  # v0.2 data survives the rollback

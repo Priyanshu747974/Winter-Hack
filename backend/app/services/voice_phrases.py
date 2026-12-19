@@ -73,6 +73,12 @@ PHRASES: dict[str, Phrase] = {
             "धन्यवाद। आपकी रिपोर्ट दर्ज हो गई है।",
             "Thank you. Your report has been saved.",
         ),
+        Phrase(
+            "low_visibility_camera",
+            "सावधान! दृश्यता बहुत कम है। कैमरे पर हर रुकावट नहीं दिखेगी। धीरे चलें और पास के अलर्ट पर ध्यान दें।",
+            "Caution! Visibility is very low. Obstacles may not appear on camera. "
+            "Slow down and watch nearby alerts.",
+        ),
     )
 }
 
@@ -99,6 +105,35 @@ CATEGORY_LABELS: dict[str, tuple[str, str]] = {
     "accident": ("दुर्घटना", "accident"),
     "other": ("अन्य खतरा", "other hazard"),
 }
+
+
+OBSTACLE_LABELS: dict[str, tuple[str, str]] = {
+    "truck": ("ट्रक", "truck"),
+    "car": ("कार", "car"),
+    "bus": ("बस", "bus"),
+    "motorcycle": ("मोटरसाइकिल", "motorcycle"),
+    "cattle": ("जानवर", "cattle"),
+    "animal_herd": ("जानवरों का झुंड", "animal herd"),
+    "other_obstacle": ("रुकावट", "obstacle"),
+}
+
+
+def obstacle_alert_text(
+    category: str,
+    distance_m: float | None,
+    language: str,
+    *,
+    low_visibility: bool = False,
+) -> str:
+    hi, en = OBSTACLE_LABELS.get(category, CATEGORY_LABELS.get(category, OBSTACLE_LABELS["other_obstacle"]))
+    rounded = int(round(distance_m / 50) * 50) if distance_m and distance_m >= 50 else None
+    if language == "hi":
+        dist = f" लगभग {rounded} मीटर आगे" if rounded else " आगे"
+        extra = " कम दृश्यता है, धीरे चलें।" if low_visibility else " कृपया धीरे चलें।"
+        return f"सावधान!{dist} {hi} हो सकता है।{extra}"
+    dist = f" about {rounded} meters ahead" if rounded else " ahead"
+    extra = " Visibility is low, slow down." if low_visibility else " Please slow down."
+    return f"Caution! Possible {en}{dist}.{extra}"
 
 
 def confirmation_text(category: str, language: str) -> str:

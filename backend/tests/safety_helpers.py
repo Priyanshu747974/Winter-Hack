@@ -26,17 +26,34 @@ def with_settings(base: Settings | None = None, **top) -> Settings:
     return base.model_copy(update=top)
 
 
-def new_rider(client, name: str = "Ravi", language: str = "hi") -> tuple[str, dict[str, str]]:
+def new_rider(
+    client, name: str = "Ravi", language: str = "hi", phone: str = "+919876543210"
+) -> tuple[str, dict[str, str]]:
     r = client.post(
-        f"{API}/riders", json={"display_name": name, "language": language, "home_zone_id": "noida-sec-62"}
+        f"{API}/riders",
+        json={
+            "display_name": name,
+            "phone": phone,
+            "language": language,
+            "home_zone_id": "noida-sec-62",
+        },
     )
     assert r.status_code == 201, r.text
     body = r.json()
     return body["id"], {"Authorization": f"Bearer {body['access_token']}"}
 
 
-def add_contact(client, headers, email="family@example.com", notify_on=None, **extra):
-    payload = {"name": "Sunita", "relationship": "sister", "email": email, "consent": True, **extra}
+def add_contact(
+    client, headers, email="family@example.com", phone="+919876501234", notify_on=None, **extra
+):
+    payload = {
+        "name": "Sunita",
+        "relationship": "sister",
+        "email": email,
+        "phone": phone,
+        "consent": True,
+        **extra,
+    }
     if notify_on is not None:
         payload["notify_on"] = notify_on
     r = client.post(f"{API}/trusted-contacts", json=payload, headers=headers)

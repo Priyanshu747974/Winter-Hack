@@ -191,12 +191,31 @@ async def compare_risk(
     db: DbDep,
     svc: RiskServiceDep,
     zones: Annotated[list[str] | None, Query(description="Zones (default: noida, shimla)")] = None,
+    a_lat: LatQ = None,
+    a_lon: LonQ = None,
+    a_name: Annotated[str | None, Query(max_length=80)] = None,
+    b_lat: LatQ = None,
+    b_lon: LonQ = None,
+    b_name: Annotated[str | None, Query(max_length=80)] = None,
     riding_speed_kmh: SpeedQ = None,
 ) -> CompareOut:
-    zones = zones or ["noida", "shimla"]
+    locations: list[ResolvedLocation] = []
+    if a_lat is not None and a_lon is not None and b_lat is not None and b_lon is not None:
+        loc_a = resolve_location(None, a_lat, a_lon)
+        loc_b = resolve_location(None, b_lat, b_lon)
+        locations = [
+            ResolvedLocation(
+                None, a_name or loc_a.name, loc_a.lat, loc_a.lon, loc_a.elevation_m, loc_a.is_hill
+            ),
+            ResolvedLocation(
+                None, b_name or loc_b.name, loc_b.lat, loc_b.lon, loc_b.elevation_m, loc_b.is_hill
+            ),
+        ]
+    else:
+        for z in zones or ["noida", "shimla"]:
+            locations.append(resolve_location(z, None, None))
     entries: list[CompareEntry] = []
-    for z in zones:
-        loc = resolve_location(z, None, None)
+    for loc in locations:
         a = await svc.current(loc, riding_speed_kmh)
         persist(db, loc, [a])
         entries.append(CompareEntry(location=loc.to_schema(), risk=assessment_to_schema(a)))

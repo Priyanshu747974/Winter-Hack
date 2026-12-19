@@ -78,3 +78,45 @@ def test_retention_cleanup_removes_old_detections(client):
         db.commit()
     assert cleanup(get_settings())["detection_events"] == 1
     assert [e["id"] for e in client.get(f"{API}/detection-events", headers=h).json()] == [new["id"]]
+
+
+def test_nearby_detections_and_low_visibility_warning(client):
+    _, h = new_rider(client)
+    client.post(f"{API}/detection-events", json=event(category="truck", lat=19.06, lon=72.83), headers=h)
+    r = client.get(
+        f"{API}/detection-events/nearby",
+        params={"lat": 19.0605, "lon": 72.8305, "radius_m": 1000, "low_visibility": True},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 1
+    det = body["detections"][0]
+    assert "rider_id" not in det
+    assert "Visibility is low" in det["warning_text_en"]
+    assert "कम दृश्यता" in det["warning_text_hi"]
+
+
+def test_obstacle_voice_alert(client):
+    r = client.post(
+        f"{API}/voice/obstacle-alert",
+        json={"category": "truck", "distance_m": 200, "low_visibility": True, "language": "en"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert "truck" in body["text"].lower()
+    assert "visibility is low" in body["text"].lower()
+    assert body["audio"] is not None
+
+
+def test_shift_log_any_india_location(client):
+    rider_id, _ = new_rider(client)
+    started = client.post(
+        f"{API}/shift/logs",
+        json={"rider_id": rider_id, "lat": 26.9124, "lon": 75.7873, "location_name": "Jaipur"},
+    )
+    assert started.status_code == 201, started.text
+    log = started.json()
+    assert log["zone_id"] is None and log["location_name"] == "Jaipur"
+    ended = client.post(f"{API}/shift/logs/{log['id']}/end")
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["ended_at"] is not None

@@ -3,16 +3,24 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import NormalizedEmail, NormalizedPhone, TrimmedStr
+
 
 class TrustedContact(BaseModel):
-    name: str = Field(..., min_length=1, max_length=80)
-    phone: str | None = Field(None, pattern=r"^\+?[0-9 ]{7,20}$")
-    email: str | None = Field(None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    name: TrimmedStr = Field(..., min_length=1, max_length=80)
+    phone: NormalizedPhone = Field(..., examples=["+919876543210"])
+    email: NormalizedEmail | None = Field(None, max_length=254)
+
+
+class TrustedContactOut(BaseModel):
+    name: str
+    phone: str | None = None
+    email: str | None = None
 
 
 class RiderCreate(BaseModel):
-    display_name: str = Field(..., min_length=1, max_length=80, examples=["Ravi"])
-    phone: str | None = Field(None, pattern=r"^\+?[0-9 ]{7,20}$")
+    display_name: TrimmedStr = Field(..., min_length=1, max_length=80, examples=["Ravi"])
+    phone: NormalizedPhone = Field(..., examples=["+919876543210"])
     language: str = Field("hi", pattern=r"^(hi|en)$")
     riding_speed_kmh: int = Field(30, ge=5, le=80)
     home_zone_id: str | None = Field(None, examples=["noida-sec-62"])
@@ -20,8 +28,8 @@ class RiderCreate(BaseModel):
 
 
 class RiderUpdate(BaseModel):
-    display_name: str | None = Field(None, min_length=1, max_length=80)
-    phone: str | None = Field(None, pattern=r"^\+?[0-9 ]{7,20}$")
+    display_name: TrimmedStr | None = Field(None, min_length=1, max_length=80)
+    phone: NormalizedPhone | None = None
     language: str | None = Field(None, pattern=r"^(hi|en)$")
     riding_speed_kmh: int | None = Field(None, ge=5, le=80)
     home_zone_id: str | None = None
@@ -34,7 +42,7 @@ class RiderOut(BaseModel):
     language: str
     riding_speed_kmh: int
     home_zone_id: str | None
-    trusted_contact: TrustedContact | None
+    trusted_contact: TrustedContactOut | None
     created_at: datetime
     updated_at: datetime
 

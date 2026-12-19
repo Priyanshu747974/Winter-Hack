@@ -19,6 +19,7 @@ class TrustedContact(TimestampMixin, Base):
     relationship: Mapped[str | None] = mapped_column(String(40))
     channel: Mapped[str] = mapped_column(String(8), nullable=False, default="email")  # email | sms
     destination: Mapped[str] = mapped_column(String(254), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(20))
     # unverified | pending_confirmation | verified | failed | expired | not_required
     verification_status: Mapped[str] = mapped_column(String(24), nullable=False, default="unverified")
     sns_subscription_arn: Mapped[str | None] = mapped_column(String(512))

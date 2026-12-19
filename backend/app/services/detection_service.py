@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import NotFoundError, ValidationFailedError
 from app.models import DetectionEvent, Rider
 from app.repositories import safety_repo
-from app.schemas.detection import DetectionIn
+from app.schemas.detection import DetectionIn, NearbyDetectionOut
+from app.services.voice_phrases import obstacle_alert_text
+from app.utils.geo import haversine_m
 
 
 def record(db: Session, rider: Rider, data: DetectionIn, now: datetime, settings: Settings) -> DetectionEvent:
@@ -46,3 +49,45 @@ def record(db: Session, rider: Rider, data: DetectionIn, now: datetime, settings
     db.commit()
     db.refresh(event)
     return event
+
+
+def nearby(
+    db: Session,
+    *,
+    lat: float,
+    lon: float,
+    radius_m: float,
+    max_age_min: int,
+    now: datetime,
+    low_visibility: bool = False,
+) -> list[NearbyDetectionOut]:
+    cutoff = now - timedelta(minutes=max_age_min)
+    rows = db.scalars(
+        select(DetectionEvent)
+        .where(DetectionEvent.detected_at >= cutoff)
+        .order_by(DetectionEvent.detected_at.desc())
+        .limit(200)
+    )
+    out: list[NearbyDetectionOut] = []
+    for e in rows:
+        dist = haversine_m((lat, lon), (e.lat, e.lon))
+        if dist <= radius_m:
+            out.append(
+                NearbyDetectionOut(
+                    id=e.id,
+                    category=e.category,
+                    confidence=e.confidence,
+                    lat=e.lat,
+                    lon=e.lon,
+                    distance_m=round(dist, 1),
+                    detected_at=e.detected_at,
+                    warning_text_en=obstacle_alert_text(
+                        e.category, dist, "en", low_visibility=low_visibility
+                    ),
+                    warning_text_hi=obstacle_alert_text(
+                        e.category, dist, "hi", low_visibility=low_visibility
+                    ),
+                )
+            )
+    out.sort(key=lambda item: item.distance_m)
+    return out

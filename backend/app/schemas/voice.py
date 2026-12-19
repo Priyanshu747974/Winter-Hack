@@ -117,3 +117,10 @@ class VoiceHazardOut(BaseModel):
     corrected: bool = Field(..., description="True if the rider changed the suggested category")
     suggested_category: HazardType
     confirmation: SpokenText
+
+
+class ObstacleAlertIn(BaseModel):
+    category: str = Field(..., min_length=1, max_length=32, examples=["truck"])
+    distance_m: float | None = Field(None, ge=0, le=20_000)
+    low_visibility: bool = False
+    language: Language = Language.hi

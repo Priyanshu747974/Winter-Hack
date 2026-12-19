@@ -28,8 +28,10 @@ def test_docs_available(client):
 
 
 def test_zones(client):
+    from app.core.zones import ZONES
+
     r = client.get(f"{API}/zones")
-    assert r.status_code == 200 and len(r.json()) == 8
+    assert r.status_code == 200 and len(r.json()) == len(ZONES)
     assert client.get(f"{API}/zones/shimla").json()["id"] == "shimla-mall-road"
     assert client.get(f"{API}/zones/atlantis").status_code == 404
 
@@ -117,22 +119,53 @@ def test_shift_plan_bad_date(client):
 
 # ------------------------------ riders ------------------------------------- #
 def _rider(client, **extra) -> dict:
-    payload = {"display_name": "Ravi", "home_zone_id": "noida"} | extra
+    payload = {"display_name": "Ravi", "phone": "+919876543210", "home_zone_id": "noida"} | extra
     r = client.post(f"{API}/riders", json=payload)
     assert r.status_code == 201, r.text
     return r.json()
 
 
+def test_compare_risk_coords(client):
+    r = client.get(
+        f"{API}/risk/compare",
+        params={
+            "a_lat": 19.0596,
+            "a_lon": 72.8295,
+            "a_name": "Mumbai",
+            "b_lat": 12.9756,
+            "b_lon": 77.6066,
+            "b_name": "Bengaluru",
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [e["location"]["name"] for e in body["entries"]] == ["Mumbai", "Bengaluru"]
+
+
 def test_rider_crud_and_trusted_contact(client):
     rider = _rider(client)
     assert rider["home_zone_id"] == "noida-sec-62" and rider["trusted_contact"] is None
+    assert rider["phone"] == "+919876543210"
     rid = rider["id"]
     r = client.put(f"{API}/riders/{rid}/trusted-contact", json={"name": "Asha", "phone": "+91 98765 43210"})
     assert r.status_code == 200 and r.json()["trusted_contact"]["name"] == "Asha"
+    assert r.json()["trusted_contact"]["phone"] == "+919876543210"
     r = client.patch(f"{API}/riders/{rid}", json={"riding_speed_kmh": 25})
     assert r.json()["riding_speed_kmh"] == 25
     assert client.get(f"{API}/riders/{uuid.uuid4()}").status_code == 404
     assert client.post(f"{API}/riders", json={"display_name": ""}).status_code == 422
+    # Phone is required and strictly validated
+    assert client.post(f"{API}/riders", json={"display_name": "Ravi"}).status_code == 422
+    assert (
+        client.post(
+            f"{API}/riders", json={"display_name": "Ravi", "phone": "999999999999999999"}
+        ).status_code
+        == 422
+    )
+    assert client.post(f"{API}/riders", json={"display_name": "Ravi", "phone": "       "}).status_code == 422
+    # 10-digit Indian mobile normalizes to E.164
+    norm = client.post(f"{API}/riders", json={"display_name": "Ravi", "phone": "9876543210"})
+    assert norm.status_code == 201 and norm.json()["phone"] == "+919876543210"
 
 
 # ------------------------------ hazards ------------------------------------ #
@@ -215,7 +248,9 @@ def test_route_same_point_rejected(client):
 
 # ------------------------------ safety alerts ------------------------------ #
 def test_alert_flow_with_contact(client):
-    rider = _rider(client, trusted_contact={"name": "Asha", "email": "asha@example.com"})
+    rider = _rider(
+        client, trusted_contact={"name": "Asha", "phone": "+919876543211", "email": "asha@example.com"}
+    )
     r = client.post(
         f"{API}/alerts", json={"rider_id": rider["id"], "lat": 28.5, "lon": 77.4, "trigger": "stillness"}
     )

@@ -35,7 +35,10 @@ class ShiftPlanOut(BaseModel):
 
 class ShiftLogCreate(BaseModel):
     rider_id: uuid.UUID
-    zone_id: str
+    zone_id: str | None = None
+    lat: float | None = Field(None, ge=-90, le=90)
+    lon: float | None = Field(None, ge=-180, le=180)
+    location_name: str | None = Field(None, max_length=120)
     started_at: datetime | None = Field(None, description="Defaults to now")
 
 
@@ -46,7 +49,10 @@ class ShiftLogEnd(BaseModel):
 class ShiftLogOut(BaseModel):
     id: uuid.UUID
     rider_id: uuid.UUID
-    zone_id: str
+    zone_id: str | None
+    lat: float | None = None
+    lon: float | None = None
+    location_name: str | None = None
     started_at: datetime
     ended_at: datetime | None
     worst_level: RiskLevel | None

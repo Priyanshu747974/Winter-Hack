@@ -8,7 +8,7 @@ from tests.safety_helpers import API, new_rider
 
 
 def test_create_rider_returns_token_once(client):
-    r = client.post(f"{API}/riders", json={"display_name": "Ravi"})
+    r = client.post(f"{API}/riders", json={"display_name": "Ravi", "phone": "+919876543210"})
     body = r.json()
     assert r.status_code == 201 and body["access_token"].startswith("nrt_")
     assert body["display_name"] == "Ravi" and "trusted_contact" in body  # v0.2 fields unchanged

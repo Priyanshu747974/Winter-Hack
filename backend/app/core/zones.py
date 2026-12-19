@@ -65,14 +65,34 @@ ZONES: dict[str, Zone] = {
         ),
         Zone("shimla-dhalli", "Dhalli, Shimla", "shimla", 31.1000, 77.2150, 2300, True),
         Zone("kufri", "Kufri", "shimla", 31.0980, 77.2670, 2500, True),
+        # Pan-India major cities & hill hubs (any lat/lon across India also works via geocoding/GPS)
+        Zone("delhi-cp", "Connaught Place, Delhi", "delhi", 28.6315, 77.2167, 216, False),
+        Zone("mumbai", "Mumbai (Bandra)", "mumbai", 19.0596, 72.8295, 14, False),
+        Zone("bengaluru", "Bengaluru (MG Road)", "bengaluru", 12.9756, 77.6066, 920, False),
+        Zone("hyderabad", "Hyderabad (Hitech City)", "hyderabad", 17.4435, 78.3772, 542, False),
+        Zone("chennai", "Chennai (T. Nagar)", "chennai", 13.0418, 80.2341, 6, False),
+        Zone("kolkata", "Kolkata (Park Street)", "kolkata", 22.5519, 88.3532, 9, False),
+        Zone("pune", "Pune (Shivajinagar)", "pune", 18.5314, 73.8446, 560, False),
+        Zone("jaipur", "Jaipur (MI Road)", "jaipur", 26.9154, 75.8189, 431, False),
+        Zone("ahmedabad", "Ahmedabad (Navrangpura)", "ahmedabad", 23.0365, 72.5611, 53, False),
+        Zone("lucknow", "Lucknow (Hazratganj)", "lucknow", 26.8467, 80.9462, 123, False),
+        Zone("chandigarh", "Chandigarh (Sector 17)", "chandigarh", 30.7398, 76.7827, 321, False),
+        Zone("dehradun", "Dehradun", "dehradun", 30.3165, 78.0322, 640, False),
+        Zone("manali", "Manali", "manali", 32.2432, 77.1892, 2050, True),
+        Zone("srinagar", "Srinagar (Lal Chowk)", "srinagar", 34.0725, 74.8054, 1585, True),
+        Zone("guwahati", "Guwahati", "guwahati", 26.1445, 91.7362, 55, False),
+        Zone("kochi", "Kochi (Ernakulam)", "kochi", 9.9816, 76.2999, 3, False),
     ]
 }
 
-# Short names so "noida" and "shimla" work as locations.
+# Short names so common city names work as locations.
 ALIASES: dict[str, str] = {
     "noida": "noida-sec-62",
     "greater-noida": "greater-noida-pari-chowk",
     "shimla": "shimla-mall-road",
+    "delhi": "delhi-cp",
+    "new-delhi": "delhi-cp",
+    "bangalore": "bengaluru",
 }
 
 
