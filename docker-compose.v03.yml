@@ -1,0 +1,31 @@
+# Separate, persistent PostgreSQL 16 database for Night Rider Backend v0.3
+# Preserves v0.2's `night-rider-db-1` (port 5432, volume `night-rider_pgdata`).
+#
+# Start: docker compose -f docker-compose.v03.yml --env-file docker/v03/.env up -d
+# Stop:  docker compose -f docker-compose.v03.yml --env-file docker/v03/.env stop
+# (Do NOT run `down -v`, which would delete the persistent volume!)
+name: night-rider-v03
+
+services:
+  db_v03:
+    image: postgres:16
+    container_name: night-rider-v03-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata_v03:/var/lib/postgresql/data
+      - ./docker/v03/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  pgdata_v03:
