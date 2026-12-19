@@ -2,7 +2,7 @@
 
 **Ride Smarter. Stay Safer.**
 
-A winter-safety co-pilot for night delivery riders in North India (covering both plains like Noida and hills like Shimla). Night Rider scores five winter hazards, ranks real road routes by safety rather than distance alone, provides Hindi/English voice warnings and voice hazard reporting, and manages consented safety check-in sessions with trusted-contact escalation.
+A safety co-pilot for night delivery riders across **India** (plains, coastal cities, and hills). Night Rider scores five winter & road hazards, ranks real road routes by safety rather than distance alone, runs on-device browser obstacle detection with low-visibility voice alerts, provides Hindi/English spoken warnings and voice hazard reporting, and manages consented safety check-in sessions with trusted-contact escalation.
 
 ---
 
@@ -32,15 +32,15 @@ Night delivery riders in North India face severe winter hazards: dense fog reduc
 ## Objectives & Key Features
 
 - **Five-Hazard Risk Scoring:** Computes `Ride Risk = max(fog, chill, ice, snow, air)` (0–100; green `0–34`, amber `35–69`, red `70–100`).
-- **Environmental Forecasts & Comparisons:** Current and hourly weather, risk explanations, Noida vs. Shimla comparisons, and methodology view.
+- **Pan-India Coverage & Comparisons:** Search any city, town, or street across India via geocoding or GPS (plus 24 seeded cities and hill hubs), compare any two Indian locations side-by-side (`a_lat/a_lon` vs `b_lat/b_lon`), and view hourly forecasts & methodology.
 - **Risk-Aware Route Planning:** Uses OpenStreetMap road routes (via OSRM), splits routes into ~1 km segments, scores each segment at the rider's ETA with weather, elevation, slope, hill mode, and active rider hazard reports, and ranks alternatives by safety rules.
-- **Night Shift Planner & Logs:** Identifies the safest continuous working window and avoid windows between 6 PM and 8 AM, plus separate proof-of-conditions shift logs.
+- **Night Shift Planner & Pan-India Logs:** Identifies the safest continuous working window and avoid windows between 6 PM and 8 AM, plus proof-of-conditions shift logs for any location in India (`lat`/`lon`/`location_name` or seeded `zone_id`).
+- **On-Device Obstacle Detection & Low-Visibility Alerts:** Live camera and photo analysis running locally in the browser using TensorFlow.js + COCO-SSD (no photos/video ever uploaded). Polls anonymous nearby obstacle detections and hazard reports every 15 seconds, surfaces a low-visibility caution banner below 500 m, and speaks Hindi/English alerts automatically even when fog hides obstacles from the camera.
 - **Road Hazard Reporting:** Tap and voice-assisted hazard reporting (with explicit rider confirmation/correction before saving) displayed on an interactive Leaflet map.
-- **Rider Access Tokens:** One-time Bearer tokens (`nrt_...`, stored SHA-256 hashed in PostgreSQL) protecting v0.3 voice, safety, trusted-contact, notification, and detection endpoints.
-- **Safety Sessions & Check-ins:** Explicit location consent and separate notification consent, periodic 60-minute "Are you safe?" check-ins, inactivity checks, pause/break/resume/end lifecycle, audit trail, and manual SOS logging.
-- **Trusted Contacts & Notifications:** Up to 3 consented contacts with masked destinations, verification tracking, and honest status distinction (`accepted` vs confirmed delivery).
-- **Voice Warnings & Audio:** Hindi (`hi`) and English (`en`) warnings and fixed safety phrases via Amazon Polly (offline MOCK mode by default) with browser `SpeechSynthesis` fallback.
-- **Detection Events (Metadata Only):** Integration-ready metadata endpoint rejecting image/video payloads and storing events as `possible_obstacle`.
+- **Behind-the-Scenes Authentication & Strict Validation:** Rider access tokens (`nrt_...`, stored SHA-256 hashed in PostgreSQL) are managed transparently in `localStorage` without exposing tokens in the UI. Phone numbers are required and strictly validated/normalized to E.164 (`+91XXXXXXXXXX`) for riders and trusted contacts.
+- **Safety Sessions & Check-ins:** Explicit location consent and separate notification consent, periodic 60-minute "Are you safe?" check-ins surfaced globally, inactivity checks, pause/break/resume/end lifecycle, audit trail, and manual SOS alert history with resolve/cancel actions.
+- **Trusted Contacts & Notifications:** Up to 3 consented contacts storing phone numbers (and email when chosen) with masked destinations, verification tracking, and honest status distinction (`accepted` vs confirmed delivery).
+- **Voice Warnings & Audio:** Hindi (`hi`) and English (`en`) warnings, fixed safety phrases, and spoken obstacle alerts via Amazon Polly (offline MOCK mode by default) with automatic browser `SpeechSynthesis` fallback.
 
 ---
 
@@ -50,7 +50,7 @@ Night delivery riders in North India face severe winter hazards: dense fog reduc
 | --- | --- |
 | **Backend** | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, httpx, APScheduler, boto3 |
 | **Database** | PostgreSQL 16 (via Docker Compose with persistent volume) |
-| **Frontend** | React 19, Vite 6, TypeScript 5.8, Tailwind CSS v4, React Router DOM v7, Axios, TanStack React Query v5, Leaflet / React Leaflet, Recharts, React Hook Form, Zod, Lucide React, Sonner |
+| **Frontend** | React 19, Vite 6, TypeScript 5.8, Tailwind CSS v4, React Router DOM v7, Axios, TanStack React Query v5, Leaflet / React Leaflet, Recharts, React Hook Form, Zod, TensorFlow.js (`@tensorflow/tfjs`, `@tensorflow-models/coco-ssd`), Lucide React, Sonner |
 | **External Data** | Open-Meteo (weather, air quality, elevation), OSRM (road routing), Nominatim (geocoding), OpenStreetMap tiles |
 | **AWS Integrations** | Amazon Polly, Amazon SNS, Amazon S3 (optional; **MOCK mode by default**, no AWS account required locally) |
 | **Testing / Linting** | pytest, pytest-asyncio, respx, ruff (backend); TypeScript `tsc`, ESLint, Vite build (frontend) |
@@ -60,11 +60,12 @@ Night delivery riders in North India face severe winter hazards: dense fog reduc
 ## System Architecture
 
 ```text
-React + Vite + TypeScript (http://localhost:5173)
-  │  Axios + TanStack Query (Bearer token in sessionStorage)
+React + Vite + TypeScript (http://127.0.0.1:5173)
+  │  Axios + TanStack Query (Bearer token managed silently in localStorage)
+  │  On-device TF.js COCO-SSD (live camera / photo inference — metadata only sent)
   ▼
 FastAPI v0.3 API (http://127.0.0.1:8001/api/v1)
-  ├── Thin API routers (16 modules, 58 routes)
+  ├── Thin API routers (16 modules, 60 routes)
   ├── Services (risk engine, weather, routing, segmentation, ranking,
   │             shift planner, voice, safety check-ins, contacts, scheduler)
   ├── Repositories (SQLAlchemy ORM queries)
@@ -80,6 +81,8 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 - **Database architecture:** 15 tables managed exclusively by Alembic migrations:
   - *Initial schema (`f8a7cc9d30ac`):* `zones`, `riders`, `risk_grid`, `hazard_reports`, `shift_logs`, `safety_alerts`
   - *Voice & safety schema (`cb2e9c358eca`):* `rider_credentials`, `safety_sessions`, `safety_checkins`, `trusted_contacts`, `notification_events`, `detection_events`, `voice_warning_events`, `safety_audit_events`
+  - *Trusted contact phone (`9c4d1e2f3a4b`):* adds `trusted_contacts.phone`
+  - *Pan-India shift logs (`b7e3f1a2c9d0`):* makes `shift_logs.zone_id` nullable and adds `lat`, `lon`, `location_name`
   - Plus `alembic_version`.
 
 ---
@@ -89,7 +92,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 ```text
 .
 ├── backend/
-│   ├── alembic/                 # Alembic env & migrations (f8a7cc9d30ac, cb2e9c358eca)
+│   ├── alembic/                 # Alembic env & migrations (f8a7cc9d30ac..b7e3f1a2c9d0)
 │   ├── app/
 │   │   ├── api/                 # Dependencies & 16 FastAPI route modules
 │   │   ├── core/                # Config, errors, logging, rate limit, security, zones
@@ -255,22 +258,22 @@ Key defaults for local development:
 
 ## API Overview
 
-Base prefix: `/api/v1` (58 paths total; interactive docs at `/docs`):
+Base prefix: `/api/v1` (60 paths total; interactive docs at `/docs`):
 
 | Area | Endpoints | Auth |
 | --- | --- | --- |
 | Health & Zones | `GET /health`, `GET /integrations/status`, `GET /zones`, `GET /zones/{zone_id}` | Public |
-| Weather | `GET /weather/current`, `GET /weather/hourly` | Public |
-| Risk | `GET /risk/current`, `GET /risk/hourly`, `GET /risk/explain`, `GET /risk/compare`, `GET /risk/methodology` | Public |
-| Shift Planner & Logs | `GET /shift/plan`, `POST /shift/logs`, `GET /shift/logs/{id}`, `POST /shift/logs/{id}/end` | Public (legacy) |
+| Weather | `GET /weather/current`, `GET /weather/hourly` (accepts `zone` or `lat`/`lon`) | Public |
+| Risk | `GET /risk/current`, `GET /risk/hourly`, `GET /risk/explain`, `GET /risk/compare` (`zones` or `a_lat/a_lon`/`b_lat/b_lon`), `GET /risk/methodology` | Public |
+| Shift Planner & Logs | `GET /shift/plan`, `POST /shift/logs` (`zone_id` or `lat`/`lon`/`location_name`), `GET /shift/logs/{id}`, `POST /shift/logs/{id}/end` | Public (legacy) |
 | Routing & Geocoding | `POST /route/alternatives`, `POST /route/generate`, `POST /route/risk`, `GET /route/geocode`, `GET /route/reverse-geocode` | Public |
 | Hazards | `POST /hazards`, `GET /hazards/nearby`, `GET /hazards/{id}` | Public |
-| Riders & Tokens | `POST /riders` (returns one-time `access_token`), `GET/PATCH /riders/{id}`, `POST /riders/{id}/access-token`, legacy contact/alerts/shift-logs | Mixed (Bearer to rotate existing token) |
+| Riders & Tokens | `POST /riders` (requires valid `phone`; returns one-time `access_token`), `GET/PATCH /riders/{id}`, `POST /riders/{id}/access-token`, legacy contact/alerts/shift-logs | Mixed (Bearer to rotate existing token) |
 | Manual Alerts | `POST /alerts`, `GET /alerts/{id}`, `POST /alerts/{id}/location`, `PATCH /alerts/{id}/status` | Public (legacy) |
-| Voice (v0.3) | `POST /voice/warnings`, `POST /voice/hazard-report/parse`, `POST /voice/hazard-report` (`GET /voice/phrases`, `GET /voice/audio/{id}.mp3` public) | Bearer |
+| Voice (v0.3) | `POST /voice/warnings`, `POST /voice/hazard-report/parse`, `POST /voice/hazard-report` (`POST /voice/obstacle-alert`, `GET /voice/phrases`, `GET /voice/audio/{id}.mp3` public) | Mixed |
 | Safety Sessions (v0.3) | `POST /safety/sessions`, `GET /safety/sessions/active`, `GET /safety/sessions/{id}`, `/pause`, `/break`, `/resume`, `/end`, `/events`, `POST /safety/location-update`, `GET /safety/checkins/pending`, `POST /safety/checkins/{id}/confirm` | Bearer |
-| Trusted Contacts & Notifications (v0.3) | `GET/POST /trusted-contacts`, `PATCH/DELETE /{id}`, `/refresh-verification`, `/resend-verification`, `/test`, `GET /notifications` | Bearer |
-| Detection Events (v0.3) | `POST /detection-events`, `GET /detection-events` | Bearer |
+| Trusted Contacts & Notifications (v0.3) | `GET/POST /trusted-contacts` (requires valid `phone`), `PATCH/DELETE /{id}`, `/refresh-verification`, `/resend-verification`, `/test`, `GET /notifications` | Bearer |
+| Detection Events (v0.3) | `POST /detection-events`, `GET /detection-events` (`GET /detection-events/nearby` public, anonymous) | Mixed |
 | Internal Hooks | `POST /internal/safety/sweep`, `POST /internal/maintenance/cleanup` | `X-Internal-Key` (returns `404` if unset) |
 
 *Note: GeoJSON geometries returned by `/route/alternatives` and `/route/generate` use `[lon, lat]` order; all other coordinate objects use `{ lat, lon }`.*
@@ -294,7 +297,7 @@ See [backend/docs/AWS_SETUP.md](backend/docs/AWS_SETUP.md) for configuring real 
 
 ## Testing & Verification
 
-### Backend (`pytest` — 237 tests, offline / MOCK AWS)
+### Backend (`pytest` — 242 tests, offline / MOCK AWS)
 
 ```powershell
 cd backend
@@ -322,7 +325,7 @@ npm run build       # tsc -b && vite build
 | **Backend fails to start / `DATABASE_URL` error** | Ensure `backend/.env` exists and `DATABASE_URL` matches `docker/v03/.env`. |
 | **Port `5432` or `5433` already in use** | Change the host port mapping in `docker-compose.v03.yml` (e.g. `127.0.0.1:5434:5432`) and update `DATABASE_URL` in `backend/.env`. |
 | **Frontend shows "Unable to connect to Night Rider"** | Confirm FastAPI is running on the URL set in `frontend/.env` (`VITE_API_BASE_URL`, including `/api/v1`). |
-| **`401 Unauthorized` on Safety/Voice/Contacts** | Register a rider on `/onboarding` to receive a one-time Bearer token (saved in `sessionStorage`). |
+| **`401 Unauthorized` on Safety/Voice/Contacts** | Register a rider on `/onboarding` (the session token is managed automatically in `localStorage`). |
 | **`422` on Route Planner** | Departure time must include a timezone offset and be within 1 h past to 48 h ahead; coordinates must be within India coverage bounds. |
 | **Python version errors on Windows** | Use `py -3.12` instead of `python` when creating `backend/.venv`. |
 | **Mock audio is silent** | Expected in `AWS_MODE=mock`. Use the browser speech button or configure `POLLY_MODE=real`. Delete `backend/var/audio/` once after switching to REAL mode. |
