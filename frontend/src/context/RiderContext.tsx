@@ -19,6 +19,13 @@ import { riderApi } from '../api/services/riderApi';
 import type { Language, RiderOut } from '../api/types';
 import { TRANSLATIONS, type Translations } from '../constants/i18n';
 
+export interface ActiveLocation {
+  name: string;
+  lat: number;
+  lon: number;
+  zoneId?: string | null;
+}
+
 interface RiderContextValue {
   rider: RiderOut | null;
   riderId: string | null;
@@ -27,9 +34,11 @@ interface RiderContextValue {
   authNotice: string | null;
   language: Language;
   selectedZoneId: string;
+  activeLocation: ActiveLocation | null;
   t: Translations;
   setLanguage: (lang: Language) => void;
   setSelectedZoneId: (zoneId: string) => void;
+  setActiveLocation: (loc: ActiveLocation | null) => void;
   saveAuthenticatedRider: (rider: RiderOut, token: string) => void;
   updateRiderProfile: (rider: RiderOut) => void;
   updateTokenOnly: (riderId: string, token: string) => void;
@@ -41,7 +50,33 @@ interface RiderContextValue {
 const RiderContext = createContext<RiderContextValue | null>(null);
 
 const PREFS_ZONE_KEY = 'nr_selected_zone';
+const PREFS_LOC_KEY = 'nr_active_location';
 const PREFS_LANG_KEY = 'nr_language';
+
+function readStoredLocation(): ActiveLocation | null {
+  try {
+    const raw = localStorage.getItem(PREFS_LOC_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveLocation>;
+    if (
+      typeof parsed?.name === 'string' &&
+      typeof parsed?.lat === 'number' &&
+      typeof parsed?.lon === 'number' &&
+      Number.isFinite(parsed.lat) &&
+      Number.isFinite(parsed.lon)
+    ) {
+      return {
+        name: parsed.name,
+        lat: parsed.lat,
+        lon: parsed.lon,
+        zoneId: typeof parsed.zoneId === 'string' ? parsed.zoneId : null,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export function RiderProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -68,6 +103,10 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     }
   });
 
+  const [activeLocation, setActiveLocationState] = useState<ActiveLocation | null>(() =>
+    readStoredLocation(),
+  );
+
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     try {
@@ -86,6 +125,27 @@ export function RiderProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setActiveLocation = useCallback(
+    (loc: ActiveLocation | null) => {
+      setActiveLocationState(loc);
+      try {
+        if (loc) {
+          localStorage.setItem(PREFS_LOC_KEY, JSON.stringify(loc));
+        } else {
+          localStorage.removeItem(PREFS_LOC_KEY);
+        }
+      } catch {
+        // ignore
+      }
+      if (loc?.zoneId) {
+        setSelectedZoneId(loc.zoneId);
+      } else if (loc === null) {
+        setSelectedZoneId('');
+      }
+    },
+    [setSelectedZoneId],
+  );
+
   const refreshRider = useCallback(async () => {
     const id = getStoredRiderId();
     if (!id) {
@@ -101,7 +161,7 @@ export function RiderProvider({ children }: { children: ReactNode }) {
         setSelectedZoneId(data.home_zone_id);
       }
     } catch {
-      // Keep stored ID so user can retry when backend reconnects
+      // Keep stored ID so user can retry when connection returns
     } finally {
       setIsLoadingRider(false);
     }
@@ -114,9 +174,7 @@ export function RiderProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     registerUnauthorizedHandler(() => {
-      setAuthNotice(
-        'Your rider access token was rejected (HTTP 401). Please register again or rotate your token in Settings.',
-      );
+      setAuthNotice('Your session has expired. Please set up your profile again.');
     });
     return () => registerUnauthorizedHandler(null);
   }, []);
@@ -176,9 +234,11 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       authNotice,
       language,
       selectedZoneId,
+      activeLocation,
       t: TRANSLATIONS[language],
       setLanguage,
       setSelectedZoneId,
+      setActiveLocation,
       saveAuthenticatedRider,
       updateRiderProfile,
       updateTokenOnly,
@@ -194,8 +254,10 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       authNotice,
       language,
       selectedZoneId,
+      activeLocation,
       setLanguage,
       setSelectedZoneId,
+      setActiveLocation,
       saveAuthenticatedRider,
       updateRiderProfile,
       updateTokenOnly,

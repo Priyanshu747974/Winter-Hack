@@ -57,13 +57,13 @@ export interface ZoneOut {
 /* ---------------- Riders & Auth ---------------- */
 export interface LegacyTrustedContact {
   name: string;
-  phone?: string | null;
+  phone: string;
   email?: string | null;
 }
 
 export interface RiderCreate {
   display_name: string;
-  phone?: string | null;
+  phone: string;
   language: Language;
   riding_speed_kmh: number;
   home_zone_id?: string | null;
@@ -242,7 +242,10 @@ export interface ShiftPlanOut {
 
 export interface ShiftLogCreate {
   rider_id: string;
-  zone_id: string;
+  zone_id?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  location_name?: string | null;
   started_at?: string | null;
 }
 
@@ -253,7 +256,10 @@ export interface ShiftLogEnd {
 export interface ShiftLogOut {
   id: string;
   rider_id: string;
-  zone_id: string;
+  zone_id: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  location_name?: string | null;
   started_at: string;
   ended_at: string | null;
   worst_level: RiskLevel | null;
@@ -806,7 +812,7 @@ export interface ContactCreate {
   relationship?: string | null;
   channel: ContactChannel;
   email?: string | null;
-  phone?: string | null;
+  phone: string;
   notify_on: NotifyOn[];
   consent: boolean;
 }
@@ -814,6 +820,7 @@ export interface ContactCreate {
 export interface ContactUpdate {
   name?: string | null;
   relationship?: string | null;
+  phone?: string | null;
   notify_on?: NotifyOn[] | null;
   is_active?: boolean | null;
 }
@@ -824,6 +831,7 @@ export interface ContactOut {
   relationship: string | null;
   channel: ContactChannel;
   destination_masked: string;
+  phone_masked?: string | null;
   verification_status: string;
   notify_on: NotifyOn[];
   consent_at: string;
@@ -895,4 +903,22 @@ export interface DetectionOut {
   created_at: string;
   assessment: string;
   note: string;
+}
+
+export interface NearbyDetectionOut {
+  id: string;
+  category: DetectionCategory;
+  confidence: number;
+  lat: number;
+  lon: number;
+  distance_m: number;
+  detected_at: string;
+  assessment: string;
+  warning_text_en: string;
+  warning_text_hi: string;
+}
+
+export interface NearbyDetectionsOut {
+  count: number;
+  detections: NearbyDetectionOut[];
 }

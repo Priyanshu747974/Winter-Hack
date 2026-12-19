@@ -5,13 +5,13 @@ import {
   CalendarClock,
   CheckCircle2,
   CloudSun,
+  Eye,
   Map as MapIcon,
   Mic,
   ShieldCheck,
   Thermometer,
   Users,
   Wind,
-  Eye,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { contactApi } from '../api/services/contactApi';
@@ -20,60 +20,56 @@ import { safetyApi } from '../api/services/safetyApi';
 import { shiftApi } from '../api/services/shiftApi';
 import { weatherApi } from '../api/services/weatherApi';
 import { Card, CardHeader } from '../components/common/Card';
+import { LocationPicker } from '../components/common/LocationPicker';
 import { RiskBadge } from '../components/common/RiskBadge';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/common/StateBanner';
-import { ZoneSelector } from '../components/common/ZoneSelector';
 import { HazardBars } from '../components/risk/HazardBars';
 import { RISK_COLORS } from '../constants/hazards';
 import { useRider } from '../context/RiderContext';
 import { formatNumber, formatTimeIST } from '../utils/format';
 
 export function DashboardPage() {
-  const { rider, hasToken, language, selectedZoneId, setSelectedZoneId, t } = useRider();
-  const activeZone = selectedZoneId || rider?.home_zone_id || '';
+  const { rider, hasToken, language, activeLocation, setActiveLocation, t } = useRider();
   const ridingSpeed = rider?.riding_speed_kmh ?? 30;
+  const hasLoc = Boolean(activeLocation);
 
   const weatherQuery = useQuery({
-    queryKey: ['weather', 'current', activeZone],
-    queryFn: () => weatherApi.getCurrent({ zone: activeZone }),
-    enabled: Boolean(activeZone),
+    queryKey: ['weather', 'current', activeLocation?.lat, activeLocation?.lon],
+    queryFn: () => weatherApi.getCurrent({ lat: activeLocation!.lat, lon: activeLocation!.lon }),
+    enabled: hasLoc,
     staleTime: 60_000,
   });
 
   const riskQuery = useQuery({
-    queryKey: ['risk', 'current', activeZone, ridingSpeed],
-    queryFn: () => riskApi.getCurrent({ zone: activeZone, riding_speed_kmh: ridingSpeed }),
-    enabled: Boolean(activeZone),
+    queryKey: ['risk', 'current', activeLocation?.lat, activeLocation?.lon, ridingSpeed],
+    queryFn: () =>
+      riskApi.getCurrent({
+        lat: activeLocation!.lat,
+        lon: activeLocation!.lon,
+        riding_speed_kmh: ridingSpeed,
+      }),
+    enabled: hasLoc,
     staleTime: 60_000,
   });
 
   const shiftQuery = useQuery({
-    queryKey: ['shift', 'plan', activeZone, ridingSpeed],
-    queryFn: () => shiftApi.getPlan({ zone: activeZone, riding_speed_kmh: ridingSpeed }),
-    enabled: Boolean(activeZone),
+    queryKey: ['shift', 'plan', activeLocation?.lat, activeLocation?.lon, ridingSpeed],
+    queryFn: () =>
+      shiftApi.getPlan({
+        lat: activeLocation!.lat,
+        lon: activeLocation!.lon,
+        riding_speed_kmh: ridingSpeed,
+      }),
+    enabled: hasLoc,
     staleTime: 2 * 60_000,
   });
 
   const sessionQuery = useQuery({
     queryKey: ['safety', 'active'],
-    queryFn: async () => {
-      try {
-        return await safetyApi.getActiveSession();
-      } catch {
-        return null;
-      }
-    },
+    queryFn: safetyApi.getActiveSession,
     enabled: hasToken,
     refetchInterval: 30_000,
-    retry: false,
-  });
-
-  const checkinsQuery = useQuery({
-    queryKey: ['safety', 'checkins', 'pending'],
-    queryFn: safetyApi.getPendingCheckins,
-    enabled: hasToken,
-    refetchInterval: 30_000,
-    retry: false,
+    retry: 1,
   });
 
   const contactsQuery = useQuery({
@@ -84,62 +80,56 @@ export function DashboardPage() {
     retry: false,
   });
 
-  const pendingCheckin = checkinsQuery.data?.[0];
-  const verifiedContactsCount =
-    contactsQuery.data?.filter((c) => c.verification_status === 'verified' && c.is_active).length ?? 0;
+  const readyContactsCount =
+    contactsQuery.data?.filter(
+      (c) =>
+        c.is_active && (c.verification_status === 'verified' || c.verification_status === 'not_required'),
+    ).length ?? 0;
 
   return (
     <div className="space-y-6">
-      {/* Header row */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">
             {rider
               ? language === 'hi'
                 ? `नमस्ते, ${rider.display_name}`
                 : `Welcome back, ${rider.display_name}`
               : language === 'hi'
-                ? 'नाइट राइडर डैशबोर्ड'
-                : 'Night Rider Dashboard'}
+                ? 'नाइट राइडर'
+                : 'Overview'}
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-[#5A5E5B]">
             {language === 'hi'
-              ? 'वर्तमान मौसम, राइड जोखिम और सुरक्षा स्थिति का सारांश।'
-              : 'Live winter risk snapshot, shift guidance, and active safety status.'}
+              ? 'भारत में कहीं भी वर्तमान मौसम और सुरक्षा जोखिम देखें।'
+              : 'Live weather, road risk, and safety status anywhere in India.'}
           </p>
         </div>
-        <div className="w-full sm:w-72">
-          <ZoneSelector value={activeZone} onChange={setSelectedZoneId} id="dashboard-zone" />
+        <div className="w-full lg:w-[400px]">
+          <LocationPicker
+            id="dashboard-location"
+            value={activeLocation}
+            onChange={setActiveLocation}
+            showPresets={!activeLocation}
+          />
         </div>
       </div>
 
-      {/* Urgent Pending Check-in Alert */}
-      {pendingCheckin && (
-        <Link
-          to="/safety"
-          className="flex flex-col gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 p-4 text-amber-100 transition hover:bg-amber-500/20 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-400" />
-            <div>
-              <p className="text-sm font-bold text-amber-200">{t.safety.areYouSafe}</p>
-              <p className="mt-0.5 text-xs text-amber-100/80">
-                {pendingCheckin.message || 'A safety check-in is waiting for your confirmation.'}
-              </p>
-            </div>
+      {!activeLocation ? (
+        <Card className="py-10 text-center">
+          <h2 className="text-base font-semibold text-[#171918]">Pick any location in India</h2>
+          <p className="mx-auto mt-1 max-w-md text-xs text-[#5A5E5B]">
+            Search your city or street above, tap GPS, or choose a quick city to check live road conditions.
+          </p>
+          <div className="mx-auto mt-5 max-w-md">
+            <LocationPicker
+              id="dashboard-location-empty"
+              value={null}
+              onChange={setActiveLocation}
+              showPresets
+            />
           </div>
-          <span className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-emerald-500 px-4 text-sm font-bold text-slate-950">
-            {t.safety.iAmSafe}
-          </span>
-        </Link>
-      )}
-
-      {/* No zone selected prompt */}
-      {!activeZone ? (
-        <EmptyState
-          title="Select a riding zone to view live risk"
-          description="Night Rider never assumes your location. Choose one of the supported North India zones above (e.g. Noida or Shimla) to load real weather, risk scores, and tonight's shift plan."
-        />
+        </Card>
       ) : (
         <>
           {(riskQuery.isError || weatherQuery.isError) && (
@@ -154,12 +144,12 @@ export function DashboardPage() {
             />
           )}
 
-          {/* Main Risk Grid */}
+          {/* Primary Risk Split */}
           <div className="grid gap-5 lg:grid-cols-12">
             <Card className="lg:col-span-5">
               <CardHeader
                 title={t.risk.rideRisk}
-                subtitle={riskQuery.data?.location.name ?? 'Selected zone'}
+                subtitle={activeLocation.name}
                 action={
                   riskQuery.data && (
                     <RiskBadge
@@ -172,39 +162,37 @@ export function DashboardPage() {
                 }
               />
               {riskQuery.isLoading ? (
-                <LoadingState label="Scoring current conditions..." />
+                <LoadingState label="Checking conditions..." />
               ) : riskQuery.data ? (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between rounded-2xl border border-slate-800 bg-[#07111f] p-4">
+                  <div className="flex items-end justify-between border-y border-[#ECEAE3] py-5">
                     <div>
-                      <p className="text-xs uppercase tracking-wider text-slate-400">{t.risk.rideRisk}</p>
                       <p
-                        className="mt-1 text-5xl font-extrabold tabular-nums"
+                        className="text-6xl font-bold leading-none tabular-nums tracking-[-0.03em]"
                         style={{ color: RISK_COLORS[riskQuery.data.risk.level] }}
                       >
                         {riskQuery.data.risk.ride_risk}
-                        <span className="text-lg font-medium text-slate-500">/100</span>
+                        <span className="ml-1 text-lg font-normal text-[#78716C]">/100</span>
                       </p>
-                      <p className="mt-1 text-xs text-slate-300">
+                      <p className="mt-2 text-xs text-[#5A5E5B]">
                         {t.risk.mainHazard}:{' '}
-                        <strong className="uppercase text-cyan-300">
+                        <strong className="uppercase text-[#171918]">
                           {riskQuery.data.risk.dominant}
                         </strong>
                       </p>
                     </div>
-                    <div className="text-right text-xs text-slate-400">
-                      <p>Feels like (riding)</p>
-                      <p className="mt-1 text-2xl font-bold tabular-nums text-white">
+                    <div className="text-right text-xs text-[#5A5E5B]">
+                      <p>Feels like riding</p>
+                      <p className="mt-1 text-2xl font-semibold tabular-nums text-[#171918]">
                         {formatNumber(riskQuery.data.risk.feels_like_riding_c, 1, '°C')}
                       </p>
-                      <p className="mt-1">{riskQuery.data.location.is_hill ? 'Hill Zone' : 'Plains Zone'}</p>
                     </div>
                   </div>
                   <Link
                     to="/weather"
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-400 hover:text-cyan-300"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E5A4E] hover:underline"
                   >
-                    View detailed forecast &amp; explanations
+                    Detailed forecast &amp; explanation
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
@@ -215,8 +203,8 @@ export function DashboardPage() {
 
             <Card className="lg:col-span-7">
               <CardHeader
-                title="Five Hazard Breakdown"
-                subtitle="Scores computed by the backend risk engine (max of the five = Ride Risk)"
+                title="Hazard Breakdown"
+                subtitle="Overall Ride Risk equals the highest single hazard score"
               />
               {riskQuery.isLoading ? (
                 <LoadingState label="Loading hazard scores..." />
@@ -231,106 +219,105 @@ export function DashboardPage() {
             </Card>
           </div>
 
-          {/* Secondary Metrics Row */}
+          {/* Summary Metrics */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="p-4">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>Weather Snapshot</span>
-                <CloudSun className="h-4 w-4 text-cyan-400" />
+              <div className="flex items-center justify-between text-xs text-[#5A5E5B]">
+                <span>Conditions</span>
+                <CloudSun className="h-4 w-4 text-[#0E5A4E]" />
               </div>
               {weatherQuery.data ? (
                 <div className="mt-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-slate-400">
+                    <span className="flex items-center gap-1.5 text-[#5A5E5B]">
                       <Thermometer className="h-3.5 w-3.5" /> Temp
                     </span>
-                    <span className="font-semibold text-white tabular-nums">
+                    <span className="font-semibold tabular-nums text-[#171918]">
                       {formatNumber(weatherQuery.data.weather.temp_c, 1, '°C')}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-slate-400">
+                    <span className="flex items-center gap-1.5 text-[#5A5E5B]">
                       <Eye className="h-3.5 w-3.5" /> Visibility
                     </span>
-                    <span className="font-semibold text-white tabular-nums">
+                    <span className="font-semibold tabular-nums text-[#171918]">
                       {weatherQuery.data.weather.visibility_m !== null
                         ? `${Math.round(weatherQuery.data.weather.visibility_m)} m`
                         : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-slate-400">
+                    <span className="flex items-center gap-1.5 text-[#5A5E5B]">
                       <Wind className="h-3.5 w-3.5" /> Wind / PM2.5
                     </span>
-                    <span className="font-semibold text-white tabular-nums">
-                      {formatNumber(weatherQuery.data.weather.wind_kmh, 0, 'km/h')} •{' '}
+                    <span className="font-semibold tabular-nums text-[#171918]">
+                      {formatNumber(weatherQuery.data.weather.wind_kmh, 0)} /{' '}
                       {formatNumber(weatherQuery.data.weather.pm25, 0)}
                     </span>
                   </div>
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-slate-500">{t.common.unavailable}</p>
+                <p className="mt-3 text-xs text-[#78716C]">{t.common.unavailable}</p>
               )}
             </Card>
 
             <Card className="p-4">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>Recommended Shift</span>
-                <CalendarClock className="h-4 w-4 text-cyan-400" />
+              <div className="flex items-center justify-between text-xs text-[#5A5E5B]">
+                <span>Best Shift Window</span>
+                <CalendarClock className="h-4 w-4 text-[#0E5A4E]" />
               </div>
               {shiftQuery.data ? (
                 <div className="mt-3">
                   {shiftQuery.data.best_window ? (
                     <>
-                      <p className="text-sm font-bold text-emerald-300">
+                      <p className="text-sm font-bold text-[#14653A]">
                         {formatTimeIST(shiftQuery.data.best_window.start)} –{' '}
                         {formatTimeIST(shiftQuery.data.best_window.end)}
                       </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {shiftQuery.data.best_window.hours}h window • {shiftQuery.data.avoid.length} avoid
-                        block(s)
+                      <p className="mt-1 text-xs text-[#5A5E5B]">
+                        {shiftQuery.data.best_window.hours}h window
                       </p>
                     </>
                   ) : (
-                    <p className="text-xs text-amber-300">No safe continuous window tonight.</p>
+                    <p className="text-xs text-[#925400]">No low-risk continuous window tonight.</p>
                   )}
                   <Link
                     to="/shifts"
-                    className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-cyan-400"
+                    className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0E5A4E]"
                   >
                     Open shift plan <ArrowRight className="h-3 w-3" />
                   </Link>
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-3 text-xs text-[#78716C]">
                   {shiftQuery.isLoading ? t.common.loading : t.common.unavailable}
                 </p>
               )}
             </Card>
 
             <Card className="p-4">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-[#5A5E5B]">
                 <span>Safety Session</span>
-                <ShieldCheck className="h-4 w-4 text-cyan-400" />
+                <ShieldCheck className="h-4 w-4 text-[#0E5A4E]" />
               </div>
               {!hasToken ? (
-                <p className="mt-3 text-xs text-slate-400">Register to start safety check-in monitoring.</p>
+                <p className="mt-3 text-xs text-[#5A5E5B]">Create a profile to start check-in monitoring.</p>
               ) : sessionQuery.data ? (
                 <div className="mt-3">
-                  <p className="inline-flex items-center gap-1.5 text-sm font-bold uppercase text-emerald-300">
+                  <p className="inline-flex items-center gap-1.5 text-sm font-bold uppercase text-[#14653A]">
                     <CheckCircle2 className="h-4 w-4" />
                     {sessionQuery.data.status.replace('_', ' ')}
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-[#5A5E5B]">
                     Next check-in: {formatTimeIST(sessionQuery.data.next_checkin_at)}
                   </p>
                 </div>
               ) : (
                 <div className="mt-3">
-                  <p className="text-sm font-semibold text-slate-300">No active session</p>
+                  <p className="text-sm font-semibold text-[#171918]">Not active</p>
                   <Link
                     to="/safety"
-                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-cyan-400"
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0E5A4E]"
                   >
                     Start session <ArrowRight className="h-3 w-3" />
                   </Link>
@@ -339,21 +326,21 @@ export function DashboardPage() {
             </Card>
 
             <Card className="p-4">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-[#5A5E5B]">
                 <span>Trusted Contacts</span>
-                <Users className="h-4 w-4 text-cyan-400" />
+                <Users className="h-4 w-4 text-[#0E5A4E]" />
               </div>
               {!hasToken ? (
-                <p className="mt-3 text-xs text-slate-400">Register to manage trusted contacts.</p>
+                <p className="mt-3 text-xs text-[#5A5E5B]">Create a profile to add emergency contacts.</p>
               ) : (
                 <div className="mt-3">
-                  <p className="text-2xl font-bold tabular-nums text-white">
-                    {verifiedContactsCount}
-                    <span className="ml-1 text-xs font-normal text-slate-400">verified</span>
+                  <p className="text-2xl font-bold tabular-nums text-[#171918]">
+                    {readyContactsCount}
+                    <span className="ml-1.5 text-xs font-normal text-[#5A5E5B]">ready</span>
                   </p>
                   <Link
                     to="/contacts"
-                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-cyan-400"
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0E5A4E]"
                   >
                     Manage contacts <ArrowRight className="h-3 w-3" />
                   </Link>
@@ -362,52 +349,30 @@ export function DashboardPage() {
             </Card>
           </div>
 
-          {/* Quick Actions */}
-          <Card>
-            <CardHeader title="Quick Actions" subtitle="Jump straight to core rider tools" />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Link
-                to="/routes"
-                className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#081526] p-4 transition hover:border-cyan-500/40"
-              >
-                <MapIcon className="h-5 w-5 text-cyan-400" />
-                <div>
-                  <p className="text-sm font-semibold text-white">Plan Safer Route</p>
-                  <p className="text-[11px] text-slate-400">Compare road segments</p>
-                </div>
-              </Link>
-              <Link
-                to="/safety"
-                className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#081526] p-4 transition hover:border-cyan-500/40"
-              >
-                <Mic className="h-5 w-5 text-cyan-400" />
-                <div>
-                  <p className="text-sm font-semibold text-white">Voice Warnings</p>
-                  <p className="text-[11px] text-slate-400">Hindi &amp; English alerts</p>
-                </div>
-              </Link>
-              <Link
-                to="/hazards"
-                className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#081526] p-4 transition hover:border-cyan-500/40"
-              >
-                <AlertTriangle className="h-5 w-5 text-amber-400" />
-                <div>
-                  <p className="text-sm font-semibold text-white">Report Hazard</p>
-                  <p className="text-[11px] text-slate-400">Tap or voice report</p>
-                </div>
-              </Link>
-              <Link
-                to="/safety"
-                className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#081526] p-4 transition hover:border-emerald-500/40"
-              >
-                <ShieldCheck className="h-5 w-5 text-emerald-400" />
-                <div>
-                  <p className="text-sm font-semibold text-white">Safety Session</p>
-                  <p className="text-[11px] text-slate-400">60-min check-in guard</p>
-                </div>
-              </Link>
-            </div>
-          </Card>
+          {/* Quick Links */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { to: '/routes', icon: MapIcon, title: 'Plan Route', sub: 'Compare road risk' },
+              { to: '/safety', icon: Mic, title: 'Voice Alerts', sub: 'Hindi & English' },
+              { to: '/hazards', icon: AlertTriangle, title: 'Report Hazard', sub: 'Tap or voice' },
+              { to: '/detections', icon: ShieldCheck, title: 'Obstacle Camera', sub: 'On-device detector' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="flex items-center gap-3 rounded-xl border border-[#DDDAD0] bg-white p-4 transition hover:border-[#0E5A4E]"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-[#0E5A4E]" />
+                  <div>
+                    <p className="text-sm font-semibold text-[#171918]">{item.title}</p>
+                    <p className="text-[11px] text-[#5A5E5B]">{item.sub}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </>
       )}
     </div>

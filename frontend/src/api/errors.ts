@@ -46,7 +46,7 @@ export function extractApiError(error: unknown): ApiErrorInfo {
       code: isTimeout ? 'timeout' : 'network_error',
       message: isTimeout
         ? 'The request timed out. Please try again.'
-        : 'Unable to connect to Night Rider. Please check whether the backend is running.',
+        : 'Unable to connect right now. Please check your connection and try again.',
       isNetworkError: !isTimeout,
       isUnauthorized: false,
       isUnavailable: true,
@@ -71,7 +71,7 @@ export function extractApiError(error: unknown): ApiErrorInfo {
   if (!message) {
     switch (status) {
       case 401:
-        message = 'Your rider session token is missing or invalid. Please register or update your token.';
+        message = 'Your session has expired. Please set up your profile again.';
         break;
       case 403:
         message = 'You do not have permission to perform this action.';
@@ -91,7 +91,7 @@ export function extractApiError(error: unknown): ApiErrorInfo {
       case 502:
       case 503:
       case 504:
-        message = 'The backend or an upstream data provider is temporarily unavailable. Please retry.';
+        message = 'The service is temporarily unavailable. Please try again in a moment.';
         break;
       default:
         message = `Request failed (HTTP ${status}). Please try again.`;

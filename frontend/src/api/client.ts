@@ -26,24 +26,32 @@ export const SESSION_STORAGE_KEYS = {
 
 export function getStoredToken(): string | null {
   try {
-    return sessionStorage.getItem(SESSION_STORAGE_KEYS.token);
+    return localStorage.getItem(SESSION_STORAGE_KEYS.token);
   } catch {
     return null;
   }
 }
 
 export function setStoredSession(riderId: string, token: string): void {
-  sessionStorage.setItem(SESSION_STORAGE_KEYS.riderId, riderId);
-  sessionStorage.setItem(SESSION_STORAGE_KEYS.token, token);
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEYS.riderId, riderId);
+    localStorage.setItem(SESSION_STORAGE_KEYS.token, token);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function setStoredRiderId(riderId: string): void {
-  sessionStorage.setItem(SESSION_STORAGE_KEYS.riderId, riderId);
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEYS.riderId, riderId);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function getStoredRiderId(): string | null {
   try {
-    return sessionStorage.getItem(SESSION_STORAGE_KEYS.riderId);
+    return localStorage.getItem(SESSION_STORAGE_KEYS.riderId);
   } catch {
     return null;
   }
@@ -51,8 +59,8 @@ export function getStoredRiderId(): string | null {
 
 export function clearStoredSession(): void {
   try {
-    sessionStorage.removeItem(SESSION_STORAGE_KEYS.token);
-    sessionStorage.removeItem(SESSION_STORAGE_KEYS.riderId);
+    localStorage.removeItem(SESSION_STORAGE_KEYS.token);
+    localStorage.removeItem(SESSION_STORAGE_KEYS.riderId);
   } catch {
     // ignore storage errors
   }

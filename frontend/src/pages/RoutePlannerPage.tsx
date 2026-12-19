@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -45,6 +45,12 @@ export function RoutePlannerPage() {
   const [hillMode, setHillMode] = useState<HillModeOption>('auto');
   const [ridingSpeed, setRidingSpeed] = useState<number>(rider?.riding_speed_kmh ?? 30);
 
+  useEffect(() => {
+    if (rider?.riding_speed_kmh) {
+      setRidingSpeed(rider.riding_speed_kmh);
+    }
+  }, [rider?.riding_speed_kmh]);
+
   const [analysis, setAnalysis] = useState<RouteAnalysisOut | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedSegment, setSelectedSegment] = useState<RouteSegmentOut | null>(null);
@@ -58,8 +64,9 @@ export function RoutePlannerPage() {
 
   const analyseMutation = useMutation({
     mutationFn: () => {
-      if (!pickup || !drop) {
-        throw new Error('Select both pickup and drop locations.');
+      if (!pickup || !drop) throw new Error('Select both pickup and drop locations.');
+      if (!Number.isFinite(ridingSpeed) || ridingSpeed < 5 || ridingSpeed > 80) {
+        throw new Error('Riding speed must be between 5 and 80 km/h.');
       }
       return routeApi.getAlternatives({
         pickup,
@@ -72,8 +79,7 @@ export function RoutePlannerPage() {
     },
     onSuccess: (data) => {
       setAnalysis(data);
-      const initialRoute = data.recommended_route_id ?? data.routes[0]?.route_id ?? null;
-      setSelectedRouteId(initialRoute);
+      setSelectedRouteId(data.recommended_route_id ?? data.routes[0]?.route_id ?? null);
       setSelectedSegment(null);
       toast.success(`Analyzed ${data.routes.length} road route(s).`);
     },
@@ -97,7 +103,8 @@ export function RoutePlannerPage() {
   };
 
   const handleMapClick = async (coords: Coordinates) => {
-    if (pinTarget === 'pickup') {
+    const target = pinTarget;
+    if (target === 'pickup') {
       setPickup(coords);
       setPickupQuery(`${coords.lat.toFixed(5)}, ${coords.lon.toFixed(5)}`);
       setPinTarget('drop');
@@ -105,18 +112,14 @@ export function RoutePlannerPage() {
       setDrop(coords);
       setDropQuery(`${coords.lat.toFixed(5)}, ${coords.lon.toFixed(5)}`);
     }
-
     try {
       const rev = await routeApi.reverseGeocode(coords.lat, coords.lon);
       if (rev.place?.display_name) {
-        if (pinTarget === 'pickup') {
-          setPickupQuery(rev.place.display_name);
-        } else {
-          setDropQuery(rev.place.display_name);
-        }
+        if (target === 'pickup') setPickupQuery(rev.place.display_name);
+        else setDropQuery(rev.place.display_name);
       }
     } catch {
-      // Keep raw coordinates if reverse geocoding is rate-limited/unavailable
+      // keep raw coordinates if reverse lookup unavailable
     }
   };
 
@@ -142,41 +145,22 @@ export function RoutePlannerPage() {
           // ignore
         }
       },
-      () => {
-        toast.error('Location permission denied. Search or click the map instead.');
-      },
+      () => toast.error('Location permission denied. Search or click the map instead.'),
       { enableHighAccuracy: true, timeout: 10000 },
     );
-  };
-
-  const handleDemoShimla = () => {
-    const p = { lat: 31.1048, lon: 77.1734 };
-    const d = { lat: 31.098, lon: 77.267 };
-    setPickup(p);
-    setDrop(d);
-    setPickupQuery('Mall Road, Shimla (31.1048, 77.1734)');
-    setDropQuery('Kufri, Shimla (31.0980, 77.2670)');
-    setHillMode('auto');
   };
 
   const selectedRoute = analysis?.routes.find((r) => r.route_id === selectedRouteId) ?? null;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Risk-Aware Route Planner</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Real OSRM road routes scored in ~1 km segments via{' '}
-            <code className="text-cyan-300">POST /api/v1/route/alternatives</code>.
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={handleDemoShimla}>
-          Fill Shimla → Kufri coordinates
-        </Button>
+      <div>
+        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">Route Planner</h1>
+        <p className="mt-1 text-sm text-[#5A5E5B]">
+          Compare real road routes anywhere in India, scored by winter and road hazard exposure.
+        </p>
       </div>
 
-      {/* Controls */}
       <Card>
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-4">
@@ -186,7 +170,7 @@ export function RoutePlannerPage() {
               value={pickupQuery}
               onChangeText={setPickupQuery}
               onSelectPlace={(p) => handleSelectPlace('pickup', p)}
-              placeholder="Search pickup (e.g. Mall Road Shimla)"
+              placeholder="Search pickup anywhere in India"
             />
           </div>
           <div className="lg:col-span-4">
@@ -196,67 +180,66 @@ export function RoutePlannerPage() {
               value={dropQuery}
               onChangeText={setDropQuery}
               onSelectPlace={(p) => handleSelectPlace('drop', p)}
-              placeholder="Search drop (e.g. Kufri)"
+              placeholder="Search destination anywhere in India"
             />
           </div>
-          <div className="lg:col-span-4 flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2 lg:col-span-4">
             <Button variant="secondary" size="md" onClick={handleUseCurrentLocation}>
-              <Crosshair className="h-4 w-4 text-cyan-400" />
-              Use Location
+              <Crosshair className="h-4 w-4 text-[#0E5A4E]" /> Use GPS
             </Button>
-            <div className="flex rounded-xl border border-slate-700 bg-[#07111f] p-0.5 text-xs">
+            <div className="inline-flex rounded-lg border border-[#D6D3C9] bg-[#ECEAE3] p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setPinTarget('pickup')}
-                className={`rounded-lg px-2.5 py-2 font-medium cursor-pointer ${
-                  pinTarget === 'pickup' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
+                className={`rounded-md px-2.5 py-1.5 font-medium cursor-pointer ${
+                  pinTarget === 'pickup' ? 'bg-white text-[#171918] shadow-xs' : 'text-[#5A5E5B]'
                 }`}
               >
-                Click: P
+                Pin: P
               </button>
               <button
                 type="button"
                 onClick={() => setPinTarget('drop')}
-                className={`rounded-lg px-2.5 py-2 font-medium cursor-pointer ${
-                  pinTarget === 'drop' ? 'bg-rose-500 text-white' : 'text-slate-300'
+                className={`rounded-md px-2.5 py-1.5 font-medium cursor-pointer ${
+                  pinTarget === 'drop' ? 'bg-white text-[#171918] shadow-xs' : 'text-[#5A5E5B]'
                 }`}
               >
-                Click: D
+                Pin: D
               </button>
             </div>
           </div>
 
           <div className="lg:col-span-3">
-            <label htmlFor="departure-time" className="mb-1 block text-xs font-medium text-slate-300">
-              Departure Time (local + tz offset sent)
+            <label htmlFor="departure-time" className="mb-1 block text-xs font-medium text-[#3F4441]">
+              Departure Time
             </label>
             <input
               id="departure-time"
               type="datetime-local"
               value={departureLocal}
               onChange={(e) => setDepartureLocal(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-slate-700 bg-[#07111f] px-3 text-sm text-white"
+              className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
             />
           </div>
 
           <div className="lg:col-span-3">
-            <label htmlFor="hill-mode" className="mb-1 block text-xs font-medium text-slate-300">
-              Hill Mode
+            <label htmlFor="hill-mode" className="mb-1 block text-xs font-medium text-[#3F4441]">
+              Terrain Mode
             </label>
             <select
               id="hill-mode"
               value={hillMode}
               onChange={(e) => setHillMode(e.target.value as HillModeOption)}
-              className="min-h-[42px] w-full rounded-xl border border-slate-700 bg-[#07111f] px-3 text-sm text-white"
+              className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
             >
-              <option value="auto">Auto (&gt;1000 m or slope &gt;6%)</option>
-              <option value="on">Force On</option>
-              <option value="off">Force Off</option>
+              <option value="auto">Auto (detects hills &amp; slope)</option>
+              <option value="on">Force Hill Mode</option>
+              <option value="off">Plains Mode</option>
             </select>
           </div>
 
           <div className="lg:col-span-2">
-            <label htmlFor="route-speed" className="mb-1 block text-xs font-medium text-slate-300">
+            <label htmlFor="route-speed" className="mb-1 block text-xs font-medium text-[#3F4441]">
               Speed (km/h)
             </label>
             <input
@@ -266,11 +249,11 @@ export function RoutePlannerPage() {
               max={80}
               value={ridingSpeed}
               onChange={(e) => setRidingSpeed(Number(e.target.value))}
-              className="min-h-[42px] w-full rounded-xl border border-slate-700 bg-[#07111f] px-3 text-sm text-white"
+              className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
             />
           </div>
 
-          <div className="lg:col-span-4 flex items-end">
+          <div className="flex items-end lg:col-span-4">
             <Button
               size="md"
               className="w-full"
@@ -279,21 +262,19 @@ export function RoutePlannerPage() {
             >
               {analyseMutation.isPending ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Analysing road routes…
+                  <Loader2 className="h-4 w-4 animate-spin" /> Analyzing routes…
                 </>
               ) : (
                 <>
-                  <Navigation className="h-4 w-4" />
-                  Find Safer Routes
+                  <Navigation className="h-4 w-4" /> Find Safer Routes
                 </>
               )}
             </Button>
           </div>
         </div>
-        <p className="mt-2.5 text-[11px] text-slate-400">
-          Tip: Click on the map to place <strong>{pinTarget === 'pickup' ? 'Pickup (P)' : 'Drop (D)'}</strong>.
-          No straight-line fallback is ever drawn if road routing fails.
+        <p className="mt-2.5 text-[11px] text-[#5A5E5B]">
+          Tip: Click anywhere on the map to set{' '}
+          <strong>{pinTarget === 'pickup' ? 'Pickup (P)' : 'Drop (D)'}</strong>.
         </p>
       </Card>
 
@@ -301,13 +282,12 @@ export function RoutePlannerPage() {
         <ErrorBanner
           error={analyseMutation.error}
           onRetry={() => analyseMutation.mutate()}
-          title="Could not analyze road routes"
+          title="Could not analyze routes"
         />
       )}
 
-      {/* Map + Results Split */}
       <div className="grid gap-5 xl:grid-cols-12">
-        <div className="xl:col-span-7 space-y-4">
+        <div className="space-y-4 xl:col-span-7">
           <RouteMap
             pickup={pickup}
             drop={drop}
@@ -322,7 +302,6 @@ export function RoutePlannerPage() {
             }}
             onSelectSegment={(seg) => setSelectedSegment(seg)}
           />
-
           {selectedSegment && (
             <SegmentDetailDrawer
               segment={selectedSegment}
@@ -332,37 +311,35 @@ export function RoutePlannerPage() {
           )}
         </div>
 
-        <div className="xl:col-span-5 space-y-4">
+        <div className="space-y-4 xl:col-span-5">
           {!analysis ? (
             <Card>
               <CardHeader
                 title="Route Alternatives"
-                subtitle="Choose pickup & drop and click 'Find Safer Routes'"
+                subtitle="Select pickup and drop to compare safety scores"
               />
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Segments are coloured directly from the backend&apos;s <code className="text-cyan-300">segment.risk.color</code>.
-                Click any segment on the map to inspect fog, chill, ice, snow, air, weather, elevation, slope,
-                hill mode, and nearby hazard reports.
+              <p className="text-xs leading-relaxed text-[#5A5E5B]">
+                Each road segment is color-coded by risk. Tap any segment on the map to inspect visibility,
+                wind chill, ice, snow, air quality, slope, and nearby hazard reports.
               </p>
             </Card>
           ) : (
             <>
-              {/* Recommendation box */}
-              <Card className="border-cyan-500/30 bg-cyan-950/15">
+              <Card className="border-[#C6DDD8] bg-[#EFF6F4]">
                 <div className="flex items-start gap-2.5">
                   {analysis.recommended_route_id ? (
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#157347]" />
                   ) : (
-                    <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                    <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#B46900]" />
                   )}
-                  <div className="space-y-1.5">
-                    <p className="text-sm font-bold text-white">
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[#171918]">
                       {analysis.recommended_route_id
                         ? `Recommended: ${analysis.recommended_route_id}`
                         : 'No recommendation available'}
                     </p>
                     {analysis.recommendation.explanation.map((line, i) => (
-                      <p key={i} className="text-xs text-slate-200">
+                      <p key={i} className="text-xs text-[#3F4441]">
                         {line}
                       </p>
                     ))}
@@ -370,7 +347,6 @@ export function RoutePlannerPage() {
                 </div>
               </Card>
 
-              {/* Route cards */}
               <div className="space-y-3">
                 {analysis.routes.map((route) => {
                   const isSelected = route.route_id === selectedRouteId;
@@ -383,84 +359,76 @@ export function RoutePlannerPage() {
                         setSelectedRouteId(route.route_id);
                         setSelectedSegment(null);
                       }}
-                      className={`w-full rounded-2xl border p-4 text-left transition cursor-pointer ${
+                      className={`w-full rounded-xl border p-4 text-left transition cursor-pointer ${
                         isSelected
-                          ? 'border-cyan-400 bg-[#0f243f]'
-                          : 'border-slate-800 bg-[#0c1c31] hover:border-slate-600'
+                          ? 'border-[#0E5A4E] bg-[#EFF6F4]'
+                          : 'border-[#DDDAD0] bg-white hover:border-[#0E5A4E]/50'
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-bold text-white">
-                              Rank #{route.rank} • {route.route_id}
+                            <span className="text-sm font-semibold text-[#171918]">
+                              #{route.rank} • {route.route_id}
                             </span>
                             {route.recommended && (
-                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                              <span className="rounded-full bg-[#E7F5ED] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#14653A]">
                                 Recommended
                               </span>
                             )}
                             {route.excluded && (
-                              <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-red-300">
+                              <span className="rounded-full bg-[#FEECEB] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#A61B11]">
                                 Excluded
                               </span>
                             )}
                           </div>
                           {route.summary && (
-                            <p className="mt-0.5 text-[11px] text-slate-400">{route.summary}</p>
+                            <p className="mt-0.5 text-[11px] text-[#5A5E5B]">{route.summary}</p>
                           )}
                         </div>
                         <RiskBadge level={s.level} score={s.overall_risk} lang={language} />
                       </div>
 
                       <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                        <div className="rounded-lg bg-[#07111f] px-2.5 py-1.5">
-                          <span className="text-[10px] text-slate-400">Distance</span>
-                          <p className="font-semibold text-white">{route.distance_km.toFixed(2)} km</p>
+                        <div className="rounded-lg border border-[#E5E2D9] bg-white px-2.5 py-1.5">
+                          <span className="text-[10px] text-[#5A5E5B]">Distance</span>
+                          <p className="font-semibold text-[#171918]">{route.distance_km.toFixed(2)} km</p>
                         </div>
-                        <div className="rounded-lg bg-[#07111f] px-2.5 py-1.5">
-                          <span className="text-[10px] text-slate-400">Duration</span>
-                          <p className="font-semibold text-white">{formatDurationMin(route.duration_min)}</p>
-                        </div>
-                        <div className="rounded-lg bg-[#07111f] px-2.5 py-1.5">
-                          <span className="text-[10px] text-slate-400">Main Hazard</span>
-                          <p className="font-semibold uppercase text-cyan-300">
-                            {s.main_hazard ?? '—'}
+                        <div className="rounded-lg border border-[#E5E2D9] bg-white px-2.5 py-1.5">
+                          <span className="text-[10px] text-[#5A5E5B]">Duration</span>
+                          <p className="font-semibold text-[#171918]">
+                            {formatDurationMin(route.duration_min)}
                           </p>
+                        </div>
+                        <div className="rounded-lg border border-[#E5E2D9] bg-white px-2.5 py-1.5">
+                          <span className="text-[10px] text-[#5A5E5B]">Main Hazard</span>
+                          <p className="font-semibold uppercase text-[#0E5A4E]">{s.main_hazard ?? '—'}</p>
                         </div>
                       </div>
 
-                      <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] text-slate-300">
-                        <span className="text-emerald-300">{s.green_segments} low</span>•
-                        <span className="text-amber-300">{s.moderate_segments} mod</span>•
-                        <span className="text-red-300">{s.high_segments} high</span>
-                        {s.unassessed_segments > 0 && (
-                          <>
-                            • <span className="text-slate-400">{s.unassessed_segments} unassessed</span>
-                          </>
-                        )}
+                      <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] text-[#5A5E5B]">
+                        <span className="text-[#14653A]">{s.green_segments} low</span>•
+                        <span className="text-[#925400]">{s.moderate_segments} mod</span>•
+                        <span className="text-[#A61B11]">{s.high_segments} high</span>
                         {s.closure_conflicts > 0 && (
-                          <span className="inline-flex items-center gap-1 text-red-400 font-semibold">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#A61B11]">
                             <AlertTriangle className="h-3 w-3" /> {s.closure_conflicts} closure(s)
                           </span>
                         )}
                       </div>
-                      <p className="mt-2 text-xs text-slate-400">{s.text}</p>
+                      <p className="mt-1.5 text-xs text-[#5A5E5B]">{s.text}</p>
                       {route.exclusion_reason && (
-                        <p className="mt-1.5 text-xs font-medium text-red-300">
-                          Exclusion: {route.exclusion_reason}
-                        </p>
+                        <p className="mt-1 text-xs font-medium text-[#A61B11]">{route.exclusion_reason}</p>
                       )}
                     </button>
                   );
                 })}
               </div>
 
-              {/* Segment list quick selector */}
               {selectedRoute && (
                 <Card className="p-4">
-                  <p className="mb-2 text-xs font-semibold text-slate-300">
-                    Segments on {selectedRoute.route_id} (tap to inspect)
+                  <p className="mb-2 text-xs font-semibold text-[#171918]">
+                    Segments on {selectedRoute.route_id}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedRoute.segments.map((seg) => (
@@ -468,12 +436,12 @@ export function RoutePlannerPage() {
                         key={seg.segment_id}
                         type="button"
                         onClick={() => setSelectedSegment(seg)}
-                        className={`rounded-lg border px-2 py-1 text-[11px] font-semibold tabular-nums cursor-pointer ${
+                        className={`rounded-md border px-2 py-1 text-[11px] font-semibold tabular-nums cursor-pointer ${
                           selectedSegment?.segment_id === seg.segment_id
-                            ? 'border-cyan-400 text-white'
-                            : 'border-slate-700 text-slate-200'
+                            ? 'border-[#0E5A4E] text-[#171918]'
+                            : 'border-[#DDDAD0] text-[#171918]'
                         }`}
-                        style={{ backgroundColor: `${seg.risk.color ?? '#9ca3af'}33` }}
+                        style={{ backgroundColor: `${seg.risk.color ?? '#78716C'}26` }}
                       >
                         #{seg.index + 1}: {seg.risk.overall_risk ?? '—'}
                       </button>
@@ -482,17 +450,15 @@ export function RoutePlannerPage() {
                 </Card>
               )}
 
-              {/* Data Quality & Disclaimer */}
-              <div className="rounded-xl border border-slate-800 bg-[#081526] p-3 text-[11px] text-slate-400 space-y-1.5">
-                <p className="flex items-center gap-1.5 font-semibold text-slate-300">
-                  <Info className="h-3.5 w-3.5 text-cyan-400" />
-                  Data Quality: {analysis.data_quality.status.toUpperCase()} (Weather:{' '}
-                  {analysis.data_quality.weather}, Elevation: {analysis.data_quality.elevation})
+              <div className="space-y-1 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3 text-[11px] text-[#5A5E5B]">
+                <p className="flex items-center gap-1.5 font-semibold text-[#171918]">
+                  <Info className="h-3.5 w-3.5 text-[#0E5A4E]" />
+                  Data Quality: {analysis.data_quality.status.toUpperCase()}
                 </p>
                 {analysis.data_quality.notes.map((n, i) => (
                   <p key={i}>• {n}</p>
                 ))}
-                <p className="pt-1 text-amber-200/80">{analysis.disclaimer}</p>
+                <p className="pt-1 text-[#704000]">{analysis.disclaimer}</p>
               </div>
             </>
           )}

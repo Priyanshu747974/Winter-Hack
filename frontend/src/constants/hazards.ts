@@ -1,17 +1,17 @@
 import type { DetectionCategory, HazardCategory, HazardType, NotifyOn, RiskLevel } from '../api/types';
 
 export const RISK_COLORS: Record<RiskLevel | 'unknown', string> = {
-  green: '#22c55e',
-  amber: '#f59e0b',
-  red: '#ef4444',
-  unknown: '#9ca3af',
+  green: '#16A34A',
+  amber: '#D97706',
+  red: '#DC2626',
+  unknown: '#78716C',
 };
 
 export const RISK_BADGE_CLASSES: Record<RiskLevel | 'unknown', string> = {
-  green: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
-  amber: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
-  red: 'bg-red-500/15 text-red-300 border-red-500/35',
-  unknown: 'bg-slate-500/15 text-slate-300 border-slate-500/35',
+  green: 'bg-[#E7F5ED] text-[#14653A] border-[#B2DFC5]',
+  amber: 'bg-[#FEF3DD] text-[#925400] border-[#F3CE85]',
+  red: 'bg-[#FEECEB] text-[#A61B11] border-[#F4B4AE]',
+  unknown: 'bg-[#EFECE6] text-[#57534E] border-[#D6D3C9]',
 };
 
 export const HAZARD_CATEGORIES: HazardCategory[] = ['fog', 'chill', 'ice', 'snow', 'air'];

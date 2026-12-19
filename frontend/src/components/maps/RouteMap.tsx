@@ -12,7 +12,7 @@ import { createColoredPinIcon, ensureLeafletIcons } from '../../utils/leafletSet
 
 ensureLeafletIcons();
 
-const DEFAULT_CENTER: [number, number] = [28.627, 77.3727]; // Noida center for initial map viewport only
+const DEFAULT_CENTER: [number, number] = [22.9734, 78.6569]; // India center for initial map viewport only
 
 function MapClickHandler({ onMapClick }: { onMapClick?: (coords: Coordinates) => void }) {
   useMapEvents({
@@ -83,9 +83,9 @@ export function RouteMap({
   onSelectSegment?: (segment: RouteSegmentOut) => void;
   heightClass?: string;
 }) {
-  const pickupIcon = useMemo(() => createColoredPinIcon('#22d3ee', 'P'), []);
-  const dropIcon = useMemo(() => createColoredPinIcon('#f43f5e', 'D'), []);
-  const hazardIcon = useMemo(() => createColoredPinIcon('#f59e0b', '!'), []);
+  const pickupIcon = useMemo(() => createColoredPinIcon('#0E5A4E', 'P'), []);
+  const dropIcon = useMemo(() => createColoredPinIcon('#B42318', 'D'), []);
+  const hazardIcon = useMemo(() => createColoredPinIcon('#D97706', '!'), []);
 
   // Draw non-selected routes underneath so the selected route sits cleanly on top
   const orderedRoutes = useMemo(() => {
@@ -99,8 +99,8 @@ export function RouteMap({
   }, [routes, selectedRouteId]);
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-2xl border border-slate-800 ${heightClass}`}>
-      <MapContainer center={DEFAULT_CENTER} zoom={11} className="h-full w-full" scrollWheelZoom>
+    <div className={`relative w-full overflow-hidden rounded-xl border border-[#DDDAD0] ${heightClass}`}>
+      <MapContainer center={DEFAULT_CENTER} zoom={pickup || drop ? 11 : 5} className="h-full w-full" scrollWheelZoom>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -147,7 +147,7 @@ export function RouteMap({
                     geometry: seg.geometry,
                   } as GeoJSON.Feature}
                   style={{
-                    color: isSegSelected ? '#22d3ee' : color,
+                    color: isSegSelected ? '#0E5A4E' : color,
                     weight: isSegSelected ? 10 : seg.closure ? 8 : 7,
                     opacity: 0.96,
                     dashArray: seg.closure ? '8 6' : undefined,
@@ -200,7 +200,7 @@ export function RouteMap({
       </MapContainer>
 
       {/* Risk Color Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/80 bg-[#07111f]/90 px-3 py-1.5 text-[11px] text-slate-200 backdrop-blur">
+      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-lg border border-[#DDDAD0] bg-white/95 px-3 py-1.5 text-[11px] font-medium text-[#171918] shadow-sm">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: RISK_COLORS.green }} /> Low
         </span>

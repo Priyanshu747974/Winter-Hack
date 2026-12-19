@@ -4,6 +4,7 @@ import type {
   HazardParseOut,
   Language,
   PhraseOut,
+  SpokenText,
   TranscriptIn,
   VoiceHazardOut,
   VoiceHazardSubmit,
@@ -14,6 +15,15 @@ import type {
 export const voiceApi = {
   async getWarnings(payload: VoiceWarningRequest): Promise<VoiceWarningResponse> {
     const { data } = await apiClient.post<VoiceWarningResponse>(ENDPOINTS.voiceWarnings, payload);
+    return data;
+  },
+  async getObstacleAlert(payload: {
+    category: string;
+    distance_m?: number | null;
+    low_visibility?: boolean;
+    language?: Language;
+  }): Promise<SpokenText> {
+    const { data } = await apiClient.post<SpokenText>(ENDPOINTS.voiceObstacleAlert, payload);
     return data;
   },
   async getPhrases(language: Language = 'hi'): Promise<PhraseOut[]> {

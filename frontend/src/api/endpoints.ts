@@ -54,6 +54,7 @@ export const ENDPOINTS = {
 
   // Voice (v0.3) — exact backend routes
   voiceWarnings: '/voice/warnings',
+  voiceObstacleAlert: '/voice/obstacle-alert',
   voicePhrases: '/voice/phrases',
   voiceAudio: (audioId: string) => `/voice/audio/${encodeURIComponent(audioId)}.mp3`,
   voiceHazardParse: '/voice/hazard-report/parse',
@@ -85,4 +86,5 @@ export const ENDPOINTS = {
   // Notifications & Detection Events (v0.3)
   notifications: '/notifications',
   detectionEvents: '/detection-events',
+  detectionEventsNearby: '/detection-events/nearby',
 } as const;

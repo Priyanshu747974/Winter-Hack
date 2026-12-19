@@ -5,9 +5,9 @@ import { Button } from './Card';
 
 export function LoadingState({ label = 'Loading...' }: { label?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-800/70 bg-[#0c1c31]/60 py-12 text-slate-400">
-      <Loader2 className="h-6 w-6 animate-spin text-cyan-400" aria-hidden="true" />
-      <p className="text-sm">{label}</p>
+    <div className="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-[#DDDAD0] bg-white py-10 text-[#5A5E5B]">
+      <Loader2 className="h-5 w-5 animate-spin text-[#0E5A4E]" aria-hidden="true" />
+      <p className="text-xs font-medium">{label}</p>
     </div>
   );
 }
@@ -24,13 +24,13 @@ export function ErrorBanner({
   return (
     <div
       role="alert"
-      className="flex flex-col gap-3 rounded-2xl border border-red-500/35 bg-red-950/30 p-4 text-sm text-red-100 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 rounded-xl border border-[#F4B4AE] bg-[#FEECEB] p-4 text-sm text-[#7A1B14] sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" aria-hidden="true" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B42318]" aria-hidden="true" />
         <div>
-          <p className="font-semibold text-red-200">{title}</p>
-          <p className="mt-0.5 text-xs text-red-200/80">{getErrorMessage(error)}</p>
+          <p className="text-sm font-semibold text-[#7A1B14]">{title}</p>
+          <p className="mt-0.5 text-xs text-[#912018]">{getErrorMessage(error)}</p>
         </div>
       </div>
       {onRetry && (
@@ -53,9 +53,9 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-700/80 bg-[#0c1c31]/40 px-6 py-10 text-center">
-      <p className="text-sm font-medium text-slate-200">{title}</p>
-      <p className="max-w-md text-xs text-slate-400">{description}</p>
+    <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CFCBC0] bg-[#FAF9F6] px-6 py-9 text-center">
+      <p className="text-sm font-medium text-[#171918]">{title}</p>
+      <p className="max-w-md text-xs text-[#5A5E5B]">{description}</p>
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -63,22 +63,21 @@ export function EmptyState({
 
 export function AuthRequiredCard({ message }: { message?: string }) {
   return (
-    <div className="flex flex-col items-start gap-4 rounded-2xl border border-cyan-500/30 bg-cyan-950/20 p-6 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col items-start gap-4 rounded-xl border border-[#C6DDD8] bg-[#EFF6F4] p-5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
-        <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-cyan-400" aria-hidden="true" />
+        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#0E5A4E]" aria-hidden="true" />
         <div>
-          <h3 className="text-sm font-semibold text-slate-100">Rider registration required</h3>
-          <p className="mt-1 text-xs text-slate-300">
-            {message ??
-              'This v0.3 feature requires a rider access token (issued once during registration and stored in your browser session).'}
+          <h3 className="text-sm font-semibold text-[#171918]">Rider profile required</h3>
+          <p className="mt-0.5 text-xs text-[#3F4441]">
+            {message ?? 'Create your rider profile to unlock safety check-ins, voice alerts, and trusted contacts.'}
           </p>
         </div>
       </div>
       <Link
         to="/onboarding"
-        className="inline-flex min-h-[42px] shrink-0 items-center rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+        className="inline-flex min-h-[38px] shrink-0 items-center rounded-lg bg-[#0E5A4E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A463D]"
       >
-        Register / Add Token
+        Create Profile
       </Link>
     </div>
   );

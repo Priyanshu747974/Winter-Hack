@@ -1,9 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import {
-  Activity,
   AlertOctagon,
+  AlertTriangle,
   Bell,
-  CloudSun,
   CalendarClock,
+  CloudSun,
   LayoutDashboard,
   Map as MapIcon,
   Radar,
@@ -12,159 +13,166 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
-  Wifi,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { safetyApi } from '../../api/services/safetyApi';
 import { SAFETY_STOP_WARNING } from '../../constants/hazards';
 import { useRider } from '../../context/RiderContext';
-import { useHealthQuery, useIntegrationsStatusQuery } from '../../hooks/useBackendStatus';
+import { useHealthQuery } from '../../hooks/useBackendStatus';
 
 export function AppShell() {
-  const { rider, hasToken, language, setLanguage, t, authNotice, clearAuthNotice } = useRider();
+  const { rider, hasToken, language, setLanguage, t, authNotice, clearAuthNotice, activeLocation } =
+    useRider();
   const navigate = useNavigate();
   const health = useHealthQuery();
-  const integrations = useIntegrationsStatusQuery();
 
-  const navItems = [
-    { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-    { to: '/routes', label: t.nav.routes, icon: MapIcon },
-    { to: '/weather', label: t.nav.weather, icon: CloudSun },
-    { to: '/shifts', label: t.nav.shifts, icon: CalendarClock },
-    { to: '/safety', label: t.nav.safety, icon: ShieldCheck },
-    { to: '/hazards', label: t.nav.hazards, icon: AlertOctagon },
-    { to: '/contacts', label: t.nav.contacts, icon: Users },
-    { to: '/notifications', label: t.nav.notifications, icon: Bell },
-    { to: '/detections', label: t.nav.detections, icon: Radar },
-    { to: '/settings', label: t.nav.settings, icon: Settings },
+  const checkinsQuery = useQuery({
+    queryKey: ['safety', 'checkins', 'pending'],
+    queryFn: safetyApi.getPendingCheckins,
+    enabled: hasToken,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+
+  const navGroups = [
+    {
+      label: language === 'hi' ? 'सफ़र' : 'Ride',
+      items: [
+        { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+        { to: '/routes', label: t.nav.routes, icon: MapIcon },
+        { to: '/weather', label: t.nav.weather, icon: CloudSun },
+        { to: '/shifts', label: t.nav.shifts, icon: CalendarClock },
+      ],
+    },
+    {
+      label: language === 'hi' ? 'सुरक्षा' : 'Safety',
+      items: [
+        { to: '/safety', label: t.nav.safety, icon: ShieldCheck },
+        { to: '/hazards', label: t.nav.hazards, icon: AlertOctagon },
+        { to: '/detections', label: t.nav.detections, icon: Radar },
+        { to: '/contacts', label: t.nav.contacts, icon: Users },
+      ],
+    },
+    {
+      label: language === 'hi' ? 'खाता' : 'Account',
+      items: [
+        { to: '/notifications', label: t.nav.notifications, icon: Bell },
+        { to: '/settings', label: t.nav.settings, icon: Settings },
+      ],
+    },
   ];
 
   const mobileNavItems = [
-    navItems[0],
-    navItems[1],
-    navItems[4],
-    navItems[5],
-    navItems[9],
+    navGroups[0].items[0],
+    navGroups[0].items[1],
+    navGroups[1].items[0],
+    navGroups[1].items[2],
+    navGroups[2].items[1],
   ];
 
-  const isOnline = health.data?.status === 'ok';
-  const isDbOk = health.data?.db === 'ok';
+  const isOnline = health.data?.status === 'ok' && health.data?.db === 'ok';
+  const pendingCheckin = checkinsQuery.data?.[0];
 
   return (
-    <div className="flex min-h-screen bg-[#07111f] text-slate-100">
-      {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-800/80 bg-[#060f1c] lg:flex">
-        <div className="flex items-center gap-3 border-b border-slate-800/70 px-5 py-5">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/35 bg-cyan-500/10 text-cyan-400">
-              <Shield className="h-5 w-5" aria-hidden="true" />
+    <div className="flex min-h-screen bg-[#F4F3EF] text-[#171918]">
+      {/* Matte Ink Sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-[#141817] text-[#E6E5E0] lg:flex">
+        <div className="flex items-center gap-2.5 border-b border-white/10 px-5 py-5">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0E5A4E] text-white">
+              <Shield className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-sm font-bold tracking-wide text-white">NIGHT RIDER</p>
-              <p className="text-[11px] text-slate-400">{t.tagline}</p>
+              <p className="text-sm font-bold tracking-tight text-white">Night Rider</p>
+              <p className="text-[11px] text-[#9BA19D]">{t.tagline}</p>
             </div>
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
-                    isActive
-                      ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/25'
-                      : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-100'
-                  }`
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
-              </NavLink>
-            );
-          })}
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label="Main navigation">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7D8580]">
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={({ isActive }) =>
+                        `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition ${
+                          isActive
+                            ? 'bg-[#F4F3EF] text-[#141817]'
+                            : 'text-[#B5BBB7] hover:bg-white/8 hover:text-white'
+                        }`
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="border-t border-slate-800/70 p-4 space-y-3">
-          <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#0b192c] px-3 py-2 text-xs">
-            <span className="flex items-center gap-2 text-slate-300">
-              {health.isLoading ? (
-                <Activity className="h-3.5 w-3.5 animate-pulse text-slate-400" />
-              ) : isOnline && isDbOk ? (
-                <Wifi className="h-3.5 w-3.5 text-emerald-400" />
-              ) : (
-                <WifiOff className="h-3.5 w-3.5 text-red-400" />
-              )}
-              {health.isLoading ? 'Checking API…' : isOnline ? (isDbOk ? 'API Online' : 'DB Down') : 'API Offline'}
-            </span>
-            {health.data?.version && (
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
-                v{health.data.version}
-              </span>
-            )}
+        <div className="border-t border-white/10 px-4 py-3.5 text-xs">
+          <div className="flex items-center gap-2 text-[#B5BBB7]">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                health.isLoading ? 'bg-[#9BA19D]' : isOnline ? 'bg-[#22C55E]' : 'bg-[#EF4444]'
+              }`}
+            />
+            <span>{health.isLoading ? 'Connecting…' : isOnline ? 'Connected' : 'Offline'}</span>
           </div>
-          {integrations.data && (
-            <p className="px-1 text-[10px] text-slate-500">
-              AWS: <span className="uppercase text-cyan-400">{integrations.data.aws_mode}</span> • Polly:{' '}
-              {integrations.data.polly}
-            </p>
+          {activeLocation && (
+            <p className="mt-1 truncate text-[11px] text-[#7D8580]">{activeLocation.name}</p>
           )}
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-800/80 bg-[#07111f]/90 px-4 py-3 backdrop-blur-md lg:px-6">
-          <div className="flex items-center gap-2.5 lg:hidden">
+        {/* Clean Top Bar */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#DDDAD0] bg-[#F4F3EF]/95 px-4 py-3 backdrop-blur-sm lg:px-7">
+          <div className="flex items-center gap-2 lg:hidden">
             <Link to="/" className="flex items-center gap-2">
-              <Shield className="h-6 w-6 text-cyan-400" aria-hidden="true" />
-              <span className="text-sm font-bold tracking-wide text-white">NIGHT RIDER</span>
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#0E5A4E] text-white">
+                <Shield className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <span className="text-sm font-bold tracking-tight text-[#171918]">Night Rider</span>
             </Link>
           </div>
-          <div className="hidden text-xs text-slate-400 lg:block">{SAFETY_STOP_WARNING[language]}</div>
+          <p className="hidden text-xs text-[#5A5E5B] lg:block">{SAFETY_STOP_WARNING[language]}</p>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
-              className="inline-flex min-h-[36px] items-center rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer"
+              className="inline-flex min-h-[34px] items-center rounded-lg border border-[#D6D3C9] bg-white px-2.5 text-xs font-medium text-[#171918] hover:bg-[#ECEAE3] cursor-pointer"
               aria-label="Toggle language between English and Hindi"
             >
               {language === 'en' ? 'हिन्दी' : 'English'}
             </button>
 
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium lg:hidden ${
-                isOnline && isDbOk
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                  : 'border-red-500/30 bg-red-500/10 text-red-300'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${isOnline && isDbOk ? 'bg-emerald-400' : 'bg-red-400'}`}
-              />
-              {isOnline ? (isDbOk ? 'Online' : 'DB') : 'Offline'}
-            </span>
-
             {rider ? (
               <button
                 type="button"
                 onClick={() => navigate('/settings')}
-                className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-slate-700/80 bg-[#0c1c31] px-3 py-1.5 text-xs font-medium text-slate-100 hover:border-cyan-500/50 cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D6D3C9] bg-white px-3 text-xs font-medium text-[#171918] hover:bg-[#ECEAE3] cursor-pointer"
               >
-                <UserCheck className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+                <UserCheck className="h-3.5 w-3.5 text-[#0E5A4E]" aria-hidden="true" />
                 <span className="max-w-[110px] truncate">{rider.display_name}</span>
-                {hasToken && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" title="Session token active" />}
               </button>
             ) : (
               <Link
                 to="/onboarding"
-                className="inline-flex min-h-[36px] items-center rounded-xl bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+                className="inline-flex min-h-[34px] items-center rounded-lg bg-[#0E5A4E] px-3 text-xs font-semibold text-white hover:bg-[#0A463D]"
               >
                 {t.common.register}
               </Link>
@@ -172,15 +180,34 @@ export function AppShell() {
           </div>
         </header>
 
+        {/* Global Pending Safety Check-in Alert */}
+        {pendingCheckin && (
+          <Link
+            to="/safety"
+            className="flex items-center justify-between gap-3 border-b border-[#F3CE85] bg-[#FEF3DD] px-4 py-2.5 text-xs text-[#704000] hover:bg-[#FCE9C3] lg:px-7"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#B46900]" />
+              <span>
+                <strong>{t.safety.areYouSafe}</strong>{' '}
+                {pendingCheckin.message || 'Tap to confirm you are safe.'}
+              </span>
+            </div>
+            <span className="shrink-0 rounded-md bg-[#157347] px-2.5 py-1 text-[11px] font-semibold text-white">
+              {t.safety.iAmSafe}
+            </span>
+          </Link>
+        )}
+
         {/* Offline Banner */}
         {health.isError && (
-          <div className="border-b border-red-500/30 bg-red-950/50 px-4 py-2 text-xs text-red-200 lg:px-6">
+          <div className="border-b border-[#F4B4AE] bg-[#FEECEB] px-4 py-2 text-xs text-[#912018] lg:px-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>Unable to connect to Night Rider. Please check whether the backend is running.</span>
+              <span>Unable to connect right now. Please check your connection and try again.</span>
               <button
                 type="button"
                 onClick={() => health.refetch()}
-                className="underline hover:text-white cursor-pointer"
+                className="font-semibold underline hover:text-[#7A1B14] cursor-pointer"
               >
                 Retry
               </button>
@@ -188,22 +215,22 @@ export function AppShell() {
           </div>
         )}
 
-        {/* Auth 401 Banner */}
+        {/* Expired Session Notice */}
         {authNotice && (
-          <div className="border-b border-amber-500/30 bg-amber-950/40 px-4 py-2.5 text-xs text-amber-100 lg:px-6">
+          <div className="border-b border-[#F3CE85] bg-[#FEF3DD] px-4 py-2 text-xs text-[#704000] lg:px-7">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <AlertOctagon className="h-4 w-4 shrink-0 text-amber-400" />
+                <AlertOctagon className="h-4 w-4 shrink-0 text-[#B46900]" />
                 <span>{authNotice}</span>
-                <Link to="/onboarding" className="font-semibold text-cyan-300 underline">
-                  Update session
+                <Link to="/onboarding" className="font-semibold text-[#0E5A4E] underline">
+                  Set up profile
                 </Link>
               </div>
               <button
                 type="button"
                 onClick={clearAuthNotice}
-                aria-label="Dismiss auth notice"
-                className="text-amber-200 hover:text-white cursor-pointer"
+                aria-label="Dismiss notice"
+                className="text-[#704000] hover:text-[#171918] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -211,27 +238,20 @@ export function AppShell() {
           </div>
         )}
 
-        {/* Mobile Stop Warning */}
-        <div className="border-b border-slate-800/60 bg-slate-900/50 px-4 py-1.5 text-[11px] text-slate-400 lg:hidden">
-          {SAFETY_STOP_WARNING[language]}
-        </div>
-
-        {/* Page Content */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-24 lg:px-6 lg:pb-8">
+        {/* Main Content */}
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 lg:px-7 lg:pb-10">
           <Outlet />
         </main>
 
-        {/* Footer Disclaimer */}
-        <footer className="hidden border-t border-slate-800/60 px-6 py-4 text-[11px] text-slate-500 lg:block">
+        <footer className="hidden border-t border-[#DDDAD0] px-7 py-4 text-[11px] text-[#5A5E5B] lg:block">
           Night Rider is a safety monitoring assistant, not an emergency service. In an emergency, call{' '}
-          <strong className="text-slate-300">112</strong>. Risk scores are first-version guidance estimates, not
-          scientifically validated guarantees.
+          <strong className="text-[#171918]">112</strong>. Risk scores are guidance estimates only.
         </footer>
       </div>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Nav */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-800 bg-[#060f1c]/95 px-2 py-2 backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[#DDDAD0] bg-white px-2 py-2 lg:hidden"
         aria-label="Mobile navigation"
       >
         {mobileNavItems.map((item) => {
@@ -241,8 +261,8 @@ export function AppShell() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `flex min-w-[58px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-medium transition ${
-                  isActive ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
+                `flex min-w-[56px] flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium transition ${
+                  isActive ? 'text-[#0E5A4E]' : 'text-[#5A5E5B] hover:text-[#171918]'
                 }`
               }
             >

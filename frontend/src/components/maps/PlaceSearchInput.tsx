@@ -11,7 +11,7 @@ export function PlaceSearchInput({
   value,
   onChangeText,
   onSelectPlace,
-  placeholder = 'Search place (min 2 chars)…',
+  placeholder = 'Search any place in India…',
 }: {
   id: string;
   label: string;
@@ -21,7 +21,7 @@ export function PlaceSearchInput({
   placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const debounced = useDebounce(value.trim(), 500);
+  const debounced = useDebounce(value.trim(), 450);
 
   const geocodeQuery = useQuery({
     queryKey: ['route', 'geocode', debounced],
@@ -33,11 +33,11 @@ export function PlaceSearchInput({
 
   return (
     <div className="relative">
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-slate-300">
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-[#3F4441]">
         {label}
       </label>
       <div className="relative flex items-center">
-        <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" aria-hidden="true" />
+        <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#78716C]" aria-hidden="true" />
         <input
           id={id}
           type="text"
@@ -50,7 +50,7 @@ export function PlaceSearchInput({
           onBlur={() => window.setTimeout(() => setOpen(false), 180)}
           placeholder={placeholder}
           autoComplete="off"
-          className="min-h-[42px] w-full rounded-xl border border-slate-700 bg-[#07111f] pl-9 pr-9 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400"
+          className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white pl-9 pr-9 text-sm text-[#171918] placeholder:text-[#78716C] focus:border-[#0E5A4E]"
         />
         {value && (
           <button
@@ -60,7 +60,7 @@ export function PlaceSearchInput({
               setOpen(false);
             }}
             aria-label={`Clear ${label}`}
-            className="absolute right-2.5 text-slate-400 hover:text-white cursor-pointer"
+            className="absolute right-2.5 text-[#78716C] hover:text-[#171918] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -68,14 +68,14 @@ export function PlaceSearchInput({
       </div>
 
       {open && debounced.length >= 2 && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-[#0b192c] shadow-2xl">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-60 overflow-y-auto rounded-lg border border-[#DDDAD0] bg-white shadow-lg">
           {geocodeQuery.isLoading ? (
-            <div className="flex items-center gap-2 px-3 py-3 text-xs text-slate-400">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-400" />
-              Searching OpenStreetMap Nominatim…
+            <div className="flex items-center gap-2 px-3 py-3 text-xs text-[#5A5E5B]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0E5A4E]" />
+              Searching locations…
             </div>
           ) : geocodeQuery.isError ? (
-            <p className="px-3 py-3 text-xs text-red-300">
+            <p className="px-3 py-3 text-xs text-[#B42318]">
               Search unavailable right now. You can click directly on the map.
             </p>
           ) : geocodeQuery.data && geocodeQuery.data.results.length > 0 ? (
@@ -89,16 +89,16 @@ export function PlaceSearchInput({
                       onSelectPlace(place);
                       setOpen(false);
                     }}
-                    className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-xs text-slate-200 hover:bg-slate-800/80 cursor-pointer"
+                    className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-xs text-[#171918] hover:bg-[#F4F3EF] cursor-pointer"
                   >
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0E5A4E]" />
                     <span className="line-clamp-2">{place.display_name}</span>
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="px-3 py-3 text-xs text-slate-400">No matching places found.</p>
+            <p className="px-3 py-3 text-xs text-[#5A5E5B]">No matching places found.</p>
           )}
         </div>
       )}

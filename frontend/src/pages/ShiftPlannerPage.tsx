@@ -10,35 +10,35 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CalendarClock, CheckCircle2, Play, Square, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, Play, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../api/errors';
 import { riderApi } from '../api/services/riderApi';
 import { shiftApi } from '../api/services/shiftApi';
 import { Button, Card, CardHeader } from '../components/common/Card';
+import { LocationPicker } from '../components/common/LocationPicker';
 import { RiskBadge } from '../components/common/RiskBadge';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/common/StateBanner';
-import { ZoneSelector } from '../components/common/ZoneSelector';
 import { RISK_COLORS } from '../constants/hazards';
 import { useRider } from '../context/RiderContext';
 import { formatDateTimeIST, formatHourShortIST, formatTimeIST } from '../utils/format';
 
 export function ShiftPlannerPage() {
   const queryClient = useQueryClient();
-  const { rider, riderId, language, selectedZoneId, setSelectedZoneId, t } = useRider();
-  const activeZone = selectedZoneId || rider?.home_zone_id || '';
+  const { rider, riderId, language, activeLocation, setActiveLocation, t } = useRider();
   const ridingSpeed = rider?.riding_speed_kmh ?? 30;
   const [shiftDate, setShiftDate] = useState('');
 
   const planQuery = useQuery({
-    queryKey: ['shift', 'plan', activeZone, shiftDate, ridingSpeed],
+    queryKey: ['shift', 'plan', activeLocation?.lat, activeLocation?.lon, shiftDate, ridingSpeed],
     queryFn: () =>
       shiftApi.getPlan({
-        zone: activeZone,
+        lat: activeLocation!.lat,
+        lon: activeLocation!.lon,
         date: shiftDate || undefined,
         riding_speed_kmh: ridingSpeed,
       }),
-    enabled: Boolean(activeZone),
+    enabled: Boolean(activeLocation),
   });
 
   const logsQuery = useQuery({
@@ -48,9 +48,18 @@ export function ShiftPlannerPage() {
   });
 
   const startLogMutation = useMutation({
-    mutationFn: () => shiftApi.startLog({ rider_id: riderId!, zone_id: activeZone }),
+    mutationFn: () => {
+      if (!activeLocation) throw new Error('Pick a location first.');
+      return shiftApi.startLog({
+        rider_id: riderId!,
+        zone_id: activeLocation.zoneId || null,
+        lat: activeLocation.lat,
+        lon: activeLocation.lon,
+        location_name: activeLocation.name,
+      });
+    },
     onSuccess: () => {
-      toast.success('Shift log started (separate from safety check-in session).');
+      toast.success('Shift log started.');
       queryClient.invalidateQueries({ queryKey: ['rider', 'shift-logs', riderId] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -59,7 +68,7 @@ export function ShiftPlannerPage() {
   const endLogMutation = useMutation({
     mutationFn: (logId: string) => shiftApi.endLog(logId),
     onSuccess: () => {
-      toast.success('Shift log ended with proof-of-conditions summary.');
+      toast.success('Shift log ended.');
       queryClient.invalidateQueries({ queryKey: ['rider', 'shift-logs', riderId] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -75,70 +84,69 @@ export function ShiftPlannerPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Night Shift Planner</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            6 PM to 8 AM hourly risk timeline, safest continuous window, avoid windows, and proof-of-conditions
-            shift logs.
+          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">Night Shift Planner</h1>
+          <p className="mt-1 text-sm text-[#5A5E5B]">
+            6 PM to 8 AM risk timeline for any city or route area in India.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-full sm:w-64">
-            <ZoneSelector value={activeZone} onChange={setSelectedZoneId} id="shift-zone" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="w-full sm:w-72">
+            <LocationPicker id="shift-location" value={activeLocation} onChange={setActiveLocation} />
           </div>
           <input
             type="date"
             aria-label="Shift start date"
             value={shiftDate}
             onChange={(e) => setShiftDate(e.target.value)}
-            className="min-h-[40px] rounded-xl border border-slate-700 bg-[#0b192c] px-3 text-sm text-slate-100"
+            className="min-h-[40px] rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm text-[#171918]"
           />
         </div>
       </div>
 
-      {!activeZone ? (
-        <EmptyState
-          title="Select a zone to generate tonight's shift plan"
-          description="Pick a zone above to compute the safest continuous shift window from 6 PM to 8 AM."
-        />
+      {!activeLocation ? (
+        <Card className="py-10 text-center">
+          <p className="text-sm font-semibold text-[#171918]">Choose a location to plan tonight&apos;s shift</p>
+          <p className="mt-1 text-xs text-[#5A5E5B]">Search anywhere in India or pick a quick city below.</p>
+          <div className="mx-auto mt-4 max-w-md">
+            <LocationPicker id="shift-empty" value={null} onChange={setActiveLocation} showPresets />
+          </div>
+        </Card>
       ) : planQuery.isLoading ? (
         <LoadingState label="Generating shift plan..." />
       ) : planQuery.isError ? (
         <ErrorBanner error={planQuery.error} onRetry={() => planQuery.refetch()} />
       ) : planQuery.data ? (
         <>
-          {/* Summary */}
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="border-emerald-500/30 bg-emerald-950/15">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-emerald-400">
-                <CheckCircle2 className="h-4 w-4" />
-                Best Window
+            <Card className="border-[#B2DFC5] bg-[#E7F5ED]">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#14653A]">
+                <CheckCircle2 className="h-4 w-4" /> Best Window
               </div>
               {planQuery.data.best_window ? (
                 <>
-                  <p className="mt-2 text-xl font-bold text-white">
+                  <p className="mt-2 text-xl font-bold text-[#171918]">
                     {formatTimeIST(planQuery.data.best_window.start)} –{' '}
                     {formatTimeIST(planQuery.data.best_window.end)}
                   </p>
-                  <p className="mt-1 text-xs text-emerald-200/80">
+                  <p className="mt-1 text-xs text-[#14653A]">
                     {planQuery.data.best_window.hours} hour(s) • {planQuery.data.best_window.label}
                   </p>
                 </>
               ) : (
-                <p className="mt-2 text-sm text-amber-300">No safe continuous window found tonight.</p>
+                <p className="mt-2 text-sm text-[#925400]">No safe continuous window tonight.</p>
               )}
             </Card>
 
-            <Card className="border-red-500/30 bg-red-950/15">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-red-400">
-                <AlertTriangle className="h-4 w-4" />
-                Avoid Windows
+            <Card className="border-[#F4B4AE] bg-[#FEECEB]">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#A61B11]">
+                <AlertTriangle className="h-4 w-4" /> Avoid Windows
               </div>
               {planQuery.data.avoid.length > 0 ? (
-                <ul className="mt-2 space-y-1.5 text-xs text-red-100">
+                <ul className="mt-2 space-y-1.5 text-xs text-[#7A1B14]">
                   {planQuery.data.avoid.map((w, idx) => (
-                    <li key={idx} className="rounded-lg bg-red-950/50 px-2.5 py-1.5">
+                    <li key={idx} className="rounded-md bg-white/70 px-2.5 py-1.5">
                       <strong>
                         {formatTimeIST(w.start)} – {formatTimeIST(w.end)}
                       </strong>{' '}
@@ -147,43 +155,41 @@ export function ShiftPlannerPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-sm text-emerald-300">No red-level avoid windows tonight.</p>
+                <p className="mt-2 text-sm text-[#14653A]">No high-risk avoid windows tonight.</p>
               )}
             </Card>
 
             <Card>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-cyan-400">
-                <CalendarClock className="h-4 w-4" />
-                Plan Summary
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#0E5A4E]">
+                <CalendarClock className="h-4 w-4" /> Summary
               </div>
-              <p className="mt-2 text-sm text-slate-200">{planQuery.data.summary}</p>
-              <p className="mt-2 text-[11px] text-slate-400">
-                Shift date: {planQuery.data.shift_date} • {planQuery.data.location.name}
+              <p className="mt-2 text-sm text-[#171918]">{planQuery.data.summary}</p>
+              <p className="mt-2 text-[11px] text-[#5A5E5B]">
+                {planQuery.data.shift_date} • {activeLocation.name}
               </p>
             </Card>
           </div>
 
-          {/* Bar Chart */}
           <Card>
             <CardHeader
               title="Hourly Risk Timeline (6 PM → 8 AM)"
-              subtitle="Coloured by backend risk level: green (0–34), amber (35–69), red (70–100)"
+              subtitle="Green (0–34 low), Amber (35–69 moderate), Red (70–100 high)"
             />
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                  <XAxis dataKey="hour" stroke="#94a3b8" tick={{ fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E2D9" />
+                  <XAxis dataKey="hour" stroke="#78716C" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} stroke="#78716C" tick={{ fontSize: 11 }} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#0b192c',
-                      borderColor: '#1d3659',
-                      borderRadius: '12px',
+                      backgroundColor: '#FFFFFF',
+                      borderColor: '#DDDAD0',
+                      borderRadius: '8px',
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="score" name="Ride Risk" radius={[6, 6, 0, 0]}>
+                  <Bar dataKey="score" name="Ride Risk" radius={[4, 4, 0, 0]}>
                     {chartData.map((entry, idx) => (
                       <Cell key={idx} fill={RISK_COLORS[entry.level]} />
                     ))}
@@ -193,21 +199,20 @@ export function ShiftPlannerPage() {
             </div>
           </Card>
 
-          {/* Dangerous hours breakdown */}
           {planQuery.data.dangerous_hours.length > 0 && (
             <Card>
-              <CardHeader title="Dangerous Hours Breakdown" subtitle="Red-level hours returned by the backend" />
+              <CardHeader title="High-Risk Hours" subtitle="Avoid riding during these hours if possible" />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {planQuery.data.dangerous_hours.map((dh, idx) => (
-                  <div key={idx} className="rounded-xl border border-red-500/30 bg-[#1a0d16] p-3 text-xs">
+                  <div key={idx} className="rounded-lg border border-[#F4B4AE] bg-[#FEECEB] p-3 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-white">{formatTimeIST(dh.hour)}</span>
+                      <span className="font-bold text-[#7A1B14]">{formatTimeIST(dh.hour)}</span>
                       <RiskBadge level="red" score={dh.ride_risk} lang={language} />
                     </div>
-                    <p className="mt-1 text-red-200">
+                    <p className="mt-1 text-[#7A1B14]">
                       Main hazard: <strong className="uppercase">{dh.dominant}</strong>
                     </p>
-                    {dh.reasons[0] && <p className="mt-1 text-red-100/75">{dh.reasons[0]}</p>}
+                    {dh.reasons[0] && <p className="mt-1 text-[#912018]">{dh.reasons[0]}</p>}
                   </div>
                 ))}
               </div>
@@ -216,64 +221,60 @@ export function ShiftPlannerPage() {
         </>
       ) : null}
 
-      {/* Shift Logs (Proof of Conditions) */}
+      {/* Shift Logs */}
       <Card>
         <CardHeader
-          title="Shift Logs (Proof of Conditions)"
-          subtitle="Separate from Safety Sessions: records worst weather conditions during your shift via POST /api/v1/shift/logs."
+          title="Shift Logs"
+          subtitle="Record worst weather and risk conditions during a shift."
           action={
-            riderId && activeZone ? (
+            riderId && activeLocation ? (
               <Button
                 size="sm"
                 onClick={() => startLogMutation.mutate()}
                 disabled={startLogMutation.isPending}
               >
                 <Play className="h-3.5 w-3.5" />
-                Start Shift Log
+                Start Log ({activeLocation.name})
               </Button>
             ) : undefined
           }
         />
         {!riderId ? (
           <EmptyState
-            title="Register to track shift logs"
-            description="Create a rider profile first to record proof-of-conditions shift logs."
+            title="Create a profile to save shift logs"
+            description="Your shift history is tied to your rider profile."
           />
         ) : logsQuery.isLoading ? (
           <LoadingState label={t.common.loading} />
         ) : !logsQuery.data || logsQuery.data.length === 0 ? (
           <EmptyState
             title="No shift logs yet"
-            description="Select a zone and click 'Start Shift Log' when beginning your shift."
+            description="Choose a city above and tap Start Log when beginning your shift."
           />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {logsQuery.data.map((log) => (
               <div
                 key={log.id}
-                className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-[#081526] p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="space-y-1 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-white">{log.zone_id}</span>
+                    <span className="font-semibold text-[#171918]">
+                      {log.location_name || log.zone_id || 'Shift location'}
+                    </span>
                     {log.worst_level ? (
                       <RiskBadge level={log.worst_level} score={log.worst_ride_risk} lang={language} />
                     ) : (
-                      <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-medium text-cyan-300">
+                      <span className="rounded-full bg-[#EFF6F4] px-2 py-0.5 text-[10px] font-medium text-[#0E5A4E]">
                         In progress
                       </span>
                     )}
                   </div>
-                  <p className="text-slate-400">
+                  <p className="text-[#5A5E5B]">
                     Started: {formatDateTimeIST(log.started_at)}
                     {log.ended_at ? ` • Ended: ${formatDateTimeIST(log.ended_at)}` : ''}
                   </p>
-                  {log.conditions?.hours_recorded !== undefined && (
-                    <p className="text-slate-400">
-                      Hours recorded: {log.conditions.hours_recorded}
-                      {log.conditions.note ? ` (${log.conditions.note})` : ''}
-                    </p>
-                  )}
                 </div>
                 {!log.ended_at && (
                   <Button
@@ -283,7 +284,7 @@ export function ShiftPlannerPage() {
                     disabled={endLogMutation.isPending}
                   >
                     <Square className="h-3.5 w-3.5" />
-                    End Shift Log
+                    End Log
                   </Button>
                 )}
               </div>

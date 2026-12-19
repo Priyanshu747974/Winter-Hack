@@ -6,9 +6,31 @@ import type { SpokenText } from '../../api/types';
 import { isSpeechSynthesisSupported, speakWithBrowser } from '../../utils/speech';
 import { Button } from '../common/Card';
 
+/**
+ * Plays real synthesized voice clips when available (e.g. Amazon Polly),
+ * and seamlessly falls back to browser speech synthesis whenever audio is
+ * unavailable or running with silent local placeholder clips.
+ */
 export function AudioPlayButton({ item, compact = false }: { item: SpokenText; compact?: boolean }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
+
+  const hasRealAudio = Boolean(item.audio?.url && item.audio.provider !== 'mock');
+
+  const speakFallback = async () => {
+    if (!isSpeechSynthesisSupported()) {
+      toast.info('Voice playback is not supported in this browser.');
+      return;
+    }
+    try {
+      setStatus('playing');
+      await speakWithBrowser(item.text, item.language);
+      setStatus('idle');
+    } catch {
+      setStatus('error');
+      toast.error('Could not play spoken alert.');
+    }
+  };
 
   const handlePlay = async () => {
     if (status === 'playing') {
@@ -18,7 +40,7 @@ export function AudioPlayButton({ item, compact = false }: { item: SpokenText; c
       return;
     }
 
-    if (item.audio?.url) {
+    if (hasRealAudio && item.audio?.url) {
       try {
         setStatus('loading');
         const resolved = resolveBackendAssetUrl(item.audio.url);
@@ -26,72 +48,34 @@ export function AudioPlayButton({ item, compact = false }: { item: SpokenText; c
         audioRef.current = audio;
         audio.onended = () => setStatus('idle');
         audio.onerror = () => {
-          setStatus('error');
-          toast.error('Audio playback failed. You can use browser speech fallback.');
+          void speakFallback();
         };
         await audio.play();
         setStatus('playing');
         return;
       } catch {
-        setStatus('error');
-        toast.error('Could not play backend audio file (mock audio may be silent or blocked).');
+        await speakFallback();
         return;
       }
     }
 
-    if (isSpeechSynthesisSupported()) {
-      try {
-        setStatus('playing');
-        await speakWithBrowser(item.text, item.language);
-        setStatus('idle');
-      } catch {
-        setStatus('error');
-        toast.error('Browser speech synthesis failed.');
-      }
-    } else {
-      toast.info('Speech synthesis is unavailable on this browser.');
-    }
-  };
-
-  const handleBrowserFallback = async () => {
-    if (!isSpeechSynthesisSupported()) {
-      toast.error('Browser speech synthesis is not supported.');
-      return;
-    }
-    try {
-      setStatus('playing');
-      await speakWithBrowser(item.text, item.language);
-      setStatus('idle');
-    } catch {
-      setStatus('error');
-      toast.error('Browser speech playback failed.');
-    }
+    await speakFallback();
   };
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button size="sm" variant="secondary" onClick={handlePlay} disabled={status === 'loading'}>
         {status === 'loading' ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0E5A4E]" />
         ) : status === 'playing' ? (
-          <VolumeX className="h-3.5 w-3.5 text-cyan-400" />
-        ) : item.audio ? (
-          <Play className="h-3.5 w-3.5 text-cyan-400" />
+          <VolumeX className="h-3.5 w-3.5 text-[#0E5A4E]" />
+        ) : hasRealAudio ? (
+          <Play className="h-3.5 w-3.5 text-[#0E5A4E]" />
         ) : (
-          <Volume2 className="h-3.5 w-3.5 text-amber-400" />
+          <Volume2 className="h-3.5 w-3.5 text-[#0E5A4E]" />
         )}
-        {status === 'playing'
-          ? 'Stop'
-          : item.audio
-            ? `Play (${item.audio.provider})`
-            : 'Speak (Browser)'}
+        {status === 'playing' ? 'Stop' : compact ? 'Play' : 'Listen'}
       </Button>
-      {!compact && item.audio && isSpeechSynthesisSupported() && (
-        <Button size="sm" variant="ghost" onClick={handleBrowserFallback} title="Use browser speech synthesis">
-          <Volume2 className="h-3.5 w-3.5" />
-          Browser Speech
-        </Button>
-      )}
     </div>
   );
 }

@@ -1,15 +1,8 @@
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CheckCircle2,
-  Mail,
-  Plus,
-  RefreshCw,
-  Send,
-  Trash2,
-  Info,
-  Clock,
-} from 'lucide-react';
+import { z } from 'zod';
+import { CheckCircle2, Clock, Mail, Phone, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../api/errors';
 import { contactApi } from '../api/services/contactApi';
@@ -18,20 +11,52 @@ import { Button, Card, CardHeader } from '../components/common/Card';
 import { AuthRequiredCard, EmptyState, ErrorBanner, LoadingState } from '../components/common/StateBanner';
 import { NOTIFY_ON_OPTIONS } from '../constants/hazards';
 import { useRider } from '../context/RiderContext';
-import { useIntegrationsStatusQuery } from '../hooks/useBackendStatus';
+import { nameSchema, optionalEmailSchema, phoneSchema } from '../utils/validation';
+
+const contactSchema = z
+  .object({
+    name: nameSchema,
+    relationship: z.string().trim().max(40, 'Max 40 characters').optional(),
+    channel: z.enum(['sms', 'email']),
+    phone: phoneSchema,
+    email: optionalEmailSchema,
+    notify_on: z
+      .array(z.enum(['missed_checkin', 'inactivity', 'manual_sos']))
+      .min(1, 'Select at least one alert event'),
+    consent: z.boolean().refine((v) => v === true, 'Confirm this person agreed to receive safety alerts'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.channel === 'email' && !data.email) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['email'],
+        message: 'Email address is required when Email alerts are selected',
+      });
+    }
+  });
+
+type ContactFormValues = z.infer<typeof contactSchema>;
 
 export function TrustedContactsPage() {
   const queryClient = useQueryClient();
   const { hasToken, language } = useRider();
-  const integrations = useIntegrationsStatusQuery();
 
-  const [name, setName] = useState('');
-  const [relationship, setRelationship] = useState('');
-  const [channel, setChannel] = useState<ContactChannel>('email');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [notifyOn, setNotifyOn] = useState<NotifyOn[]>(['missed_checkin', 'inactivity', 'manual_sos']);
-  const [consent, setConsent] = useState(false);
+  const form = useForm<ContactFormValues>({
+    resolver: zodResolver(contactSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      name: '',
+      relationship: '',
+      channel: 'sms',
+      phone: '',
+      email: '',
+      notify_on: ['missed_checkin', 'inactivity', 'manual_sos'],
+      consent: false,
+    },
+  });
+
+  const channel = form.watch('channel');
+  const notifyOn = form.watch('notify_on');
 
   const contactsQuery = useQuery({
     queryKey: ['contacts', 'list'],
@@ -46,24 +71,30 @@ export function TrustedContactsPage() {
   };
 
   const createMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (values: ContactFormValues) =>
       contactApi.create({
-        name: name.trim(),
-        relationship: relationship.trim() || null,
-        channel,
-        email: channel === 'email' ? email.trim() : null,
-        phone: channel === 'sms' ? phone.trim() : null,
-        notify_on: notifyOn,
-        consent,
+        name: values.name,
+        relationship: values.relationship || null,
+        channel: values.channel as ContactChannel,
+        phone: values.phone,
+        email: values.email || null,
+        notify_on: values.notify_on as NotifyOn[],
+        consent: values.consent,
       }),
     onSuccess: (created) => {
-      setName('');
-      setRelationship('');
-      setEmail('');
-      setPhone('');
-      setConsent(false);
+      form.reset({
+        name: '',
+        relationship: '',
+        channel: 'sms',
+        phone: '',
+        email: '',
+        notify_on: ['missed_checkin', 'inactivity', 'manual_sos'],
+        consent: false,
+      });
       toast.success(
-        `Trusted contact added (verification status: ${created.verification_status}).`,
+        created.verification_status === 'pending_confirmation'
+          ? 'Contact added. Ask them to confirm the verification message.'
+          : 'Trusted contact added.',
       );
       refresh();
     },
@@ -82,7 +113,7 @@ export function TrustedContactsPage() {
   const refreshVerifyMutation = useMutation({
     mutationFn: (id: string) => contactApi.refreshVerification(id),
     onSuccess: (c) => {
-      toast.info(`Verification status: ${c.verification_status}`);
+      toast.info(`Verification status: ${c.verification_status.replace('_', ' ')}`);
       refresh();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -99,10 +130,8 @@ export function TrustedContactsPage() {
 
   const testMutation = useMutation({
     mutationFn: (id: string) => contactApi.sendTest(id),
-    onSuccess: (res) => {
-      toast.success(
-        `Test notification status: ${res.notification.status} (delivery confirmed: ${res.notification.delivery_confirmed ? 'yes' : 'no'}).`,
-      );
+    onSuccess: () => {
+      toast.success('Test alert sent.');
       refresh();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -119,7 +148,8 @@ export function TrustedContactsPage() {
   });
 
   const toggleEvent = (ev: NotifyOn) => {
-    setNotifyOn((prev) => (prev.includes(ev) ? prev.filter((x) => x !== ev) : [...prev, ev]));
+    const next = notifyOn.includes(ev) ? notifyOn.filter((x) => x !== ev) : [...notifyOn, ev];
+    form.setValue('notify_on', next, { shouldValidate: true });
   };
 
   const count = contactsQuery.data?.length ?? 0;
@@ -127,205 +157,209 @@ export function TrustedContactsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Trusted Contacts</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Add up to 3 consented contacts for missed check-in, inactivity, or manual SOS alerts.
+        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">Trusted Contacts</h1>
+        <p className="mt-1 text-sm text-[#5A5E5B]">
+          Add up to 3 emergency contacts for missed check-in, inactivity, or SOS alerts.
         </p>
       </div>
-
-      {integrations.data?.aws_mode === 'mock' && (
-        <div className="flex items-start gap-3 rounded-2xl border border-cyan-500/30 bg-cyan-950/20 p-4 text-xs text-cyan-100">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
-          <p>
-            Backend is running in <strong>AWS MOCK mode</strong>. New email contacts may be auto-confirmed
-            for local testing. MOCK confirmation is <strong>not</strong> proof of real-world email delivery.
-          </p>
-        </div>
-      )}
 
       {!hasToken ? (
         <AuthRequiredCard />
       ) : (
         <div className="grid gap-5 lg:grid-cols-12">
-          {/* Add Form */}
           <Card className="lg:col-span-5">
             <CardHeader
-              title={`Add Trusted Contact (${count}/3)`}
-              subtitle="Explicit rider consent is required."
+              title={`Add Contact (${count}/3)`}
+              subtitle="A valid phone number is required for SMS alerts."
             />
-            <div className="space-y-3.5 text-xs">
+            <form
+              onSubmit={form.handleSubmit((values) => createMutation.mutate(values))}
+              noValidate
+              className="space-y-3.5 text-xs"
+            >
               <div>
-                <label htmlFor="tc-name" className="mb-1 block font-medium text-slate-300">
+                <label htmlFor="tc-name" className="mb-1 block font-medium text-[#3F4441]">
                   Name *
                 </label>
                 <input
                   id="tc-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  maxLength={80}
+                  {...form.register('name')}
                   placeholder="e.g. Amit (Brother)"
-                  className="min-h-[40px] w-full rounded-xl border border-slate-700 bg-[#07111f] px-3 text-sm text-white"
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
                 />
+                {form.formState.errors.name && (
+                  <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.name.message}</p>
+                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="tc-rel" className="mb-1 block font-medium text-slate-300">
+                  <label htmlFor="tc-rel" className="mb-1 block font-medium text-[#3F4441]">
                     Relationship
                   </label>
                   <input
                     id="tc-rel"
-                    value={relationship}
-                    onChange={(e) => setRelationship(e.target.value)}
+                    maxLength={40}
+                    {...form.register('relationship')}
                     placeholder="brother / parent"
-                    className="min-h-[40px] w-full rounded-xl border border-slate-700 bg-[#07111f] px-3 text-sm text-white"
+                    className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="tc-channel" className="mb-1 block font-medium text-slate-300">
-                    Channel
+                  <label htmlFor="tc-channel" className="mb-1 block font-medium text-[#3F4441]">
+                    Primary Channel
                   </label>
                   <select
                     id="tc-channel"
-                    value={channel}
-                    onChange={(e) => setChannel(e.target.value as ContactChannel)}
-                    className="min-h-[40px] w-full rounded-xl border border-slate-700 bg-[#07111f] px-3 text-sm text-white"
+                    {...form.register('channel')}
+                    className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
                   >
-                    <option value="email">Email (default)</option>
-                    <option value="sms">SMS (requires backend DLT enable)</option>
+                    <option value="sms">SMS</option>
+                    <option value="email">Email</option>
                   </select>
                 </div>
               </div>
 
-              {channel === 'email' ? (
-                <div>
-                  <label htmlFor="tc-email" className="mb-1 block font-medium text-slate-300">
-                    Email *
-                  </label>
-                  <input
-                    id="tc-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="contact@example.com"
-                    className="min-h-[40px] w-full rounded-xl border border-slate-700 bg-[#07111f] px-3 text-sm text-white"
-                  />
-                </div>
-              ) : (
-                <div>
-                  <label htmlFor="tc-phone" className="mb-1 block font-medium text-slate-300">
-                    Phone (E.164 format) *
-                  </label>
-                  <input
-                    id="tc-phone"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+919876543210"
-                    className="min-h-[40px] w-full rounded-xl border border-slate-700 bg-[#07111f] px-3 text-sm text-white"
-                  />
-                </div>
-              )}
+              <div>
+                <label htmlFor="tc-phone" className="mb-1 block font-medium text-[#3F4441]">
+                  Phone Number *
+                </label>
+                <input
+                  id="tc-phone"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={16}
+                  {...form.register('phone')}
+                  placeholder="+91 9876543210"
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
+                />
+                {form.formState.errors.phone && (
+                  <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.phone.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="tc-email" className="mb-1 block font-medium text-[#3F4441]">
+                  Email {channel === 'email' ? '*' : '(optional)'}
+                </label>
+                <input
+                  id="tc-email"
+                  type="email"
+                  maxLength={254}
+                  {...form.register('email')}
+                  placeholder="contact@example.com"
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
+                />
+                {form.formState.errors.email && (
+                  <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.email.message}</p>
+                )}
+              </div>
 
               <div className="space-y-1.5">
-                <p className="font-medium text-slate-300">Notify On</p>
-                <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#081526] p-3">
+                <p className="font-medium text-[#3F4441]">Notify On *</p>
+                <div className="space-y-1.5 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3">
                   {NOTIFY_ON_OPTIONS.map((opt) => (
-                    <label key={opt.value} className="flex items-center gap-2 cursor-pointer text-slate-200">
+                    <label key={opt.value} className="flex items-center gap-2 text-[#171918] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={notifyOn.includes(opt.value)}
                         onChange={() => toggleEvent(opt.value)}
-                        className="h-4 w-4 accent-cyan-500"
+                        className="h-4 w-4 accent-[#0E5A4E]"
                       />
                       <span>{language === 'hi' ? opt.labelHi : opt.labelEn}</span>
                     </label>
                   ))}
                 </div>
+                {form.formState.errors.notify_on && (
+                  <p className="text-[11px] text-[#B42318]">{form.formState.errors.notify_on.message}</p>
+                )}
               </div>
 
-              <label className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-[#081526] p-3 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-cyan-500"
+                  {...form.register('consent')}
+                  className="mt-0.5 h-4 w-4 accent-[#0E5A4E]"
                 />
-                <span className="text-slate-300">
+                <span className="text-[#3F4441]">
                   I confirm this person has agreed to receive safety notifications from Night Rider.
                 </span>
               </label>
+              {form.formState.errors.consent && (
+                <p className="text-[11px] text-[#B42318]">{form.formState.errors.consent.message}</p>
+              )}
 
-              <Button
-                className="w-full"
-                onClick={() => createMutation.mutate()}
-                disabled={
-                  !name.trim() ||
-                  !consent ||
-                  notifyOn.length === 0 ||
-                  (channel === 'email' ? !email.trim() : !phone.trim()) ||
-                  count >= 3 ||
-                  createMutation.isPending
-                }
-              >
+              <Button type="submit" className="w-full" disabled={count >= 3 || createMutation.isPending}>
                 <Plus className="h-4 w-4" />
-                {createMutation.isPending ? 'Adding…' : 'Add Contact'}
+                {createMutation.isPending ? 'Adding…' : count >= 3 ? 'Limit Reached (3/3)' : 'Add Contact'}
               </Button>
-            </div>
+            </form>
           </Card>
 
-          {/* List */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-3">
             {contactsQuery.isLoading ? (
-              <LoadingState label="Loading trusted contacts..." />
+              <LoadingState label="Loading contacts..." />
             ) : contactsQuery.isError ? (
               <ErrorBanner error={contactsQuery.error} onRetry={() => contactsQuery.refetch()} />
             ) : !contactsQuery.data || contactsQuery.data.length === 0 ? (
               <EmptyState
                 title="No trusted contacts added yet"
-                description="Add at least one consented contact so Night Rider can notify them if you miss a safety check-in."
+                description="Add at least one emergency contact so Night Rider can reach them when needed."
               />
             ) : (
               contactsQuery.data.map((c) => {
-                const isVerified = c.verification_status === 'verified';
+                const isReady =
+                  c.verification_status === 'verified' || c.verification_status === 'not_required';
+                const statusLabel =
+                  c.verification_status === 'not_required'
+                    ? 'Active'
+                    : c.verification_status.replace('_', ' ');
                 return (
                   <Card key={c.id}>
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-base font-bold text-white">{c.name}</span>
+                          <span className="text-base font-semibold text-[#171918]">{c.name}</span>
                           {c.relationship && (
-                            <span className="text-xs text-slate-400">({c.relationship})</span>
+                            <span className="text-xs text-[#5A5E5B]">({c.relationship})</span>
                           )}
                           <span
                             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                              isVerified
-                                ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
-                                : 'border-amber-500/35 bg-amber-500/15 text-amber-300'
+                              isReady
+                                ? 'border-[#B2DFC5] bg-[#E7F5ED] text-[#14653A]'
+                                : 'border-[#F3CE85] bg-[#FEF3DD] text-[#925400]'
                             }`}
                           >
-                            {isVerified ? (
-                              <CheckCircle2 className="h-3 w-3" />
-                            ) : (
-                              <Clock className="h-3 w-3" />
-                            )}
-                            {c.verification_status}
+                            {isReady ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                            {statusLabel}
                           </span>
                         </div>
-                        <p className="flex items-center gap-1.5 text-xs text-slate-300">
-                          <Mail className="h-3.5 w-3.5 text-cyan-400" />
+                        <p className="flex items-center gap-1.5 text-xs text-[#3F4441]">
+                          {c.channel === 'sms' ? (
+                            <Phone className="h-3.5 w-3.5 text-[#0E5A4E]" />
+                          ) : (
+                            <Mail className="h-3.5 w-3.5 text-[#0E5A4E]" />
+                          )}
                           <span className="uppercase">{c.channel}</span> •{' '}
-                          <code>{c.destination_masked}</code>
+                          <code className="font-mono">{c.destination_masked}</code>
                         </p>
+                        {c.channel === 'email' && c.phone_masked && (
+                          <p className="flex items-center gap-1.5 text-xs text-[#5A5E5B]">
+                            <Phone className="h-3.5 w-3.5 text-[#78716C]" />
+                            SMS: <code className="font-mono">{c.phone_masked}</code>
+                          </p>
+                        )}
                         <div className="flex flex-wrap gap-1.5 pt-1">
                           {c.notify_on.map((ev) => (
                             <span
                               key={ev}
-                              className="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300"
+                              className="rounded bg-[#ECEAE3] px-2 py-0.5 text-[10px] text-[#3F4441]"
                             >
                               {ev.replace('_', ' ')}
                             </span>
                           ))}
                         </div>
-                        {c.note && <p className="text-[11px] text-amber-200/80 pt-1">{c.note}</p>}
                       </div>
 
                       <div className="flex flex-wrap gap-2 shrink-0">
@@ -336,15 +370,17 @@ export function TrustedContactsPage() {
                         >
                           {c.is_active ? 'Disable' : 'Enable'}
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => refreshVerifyMutation.mutate(c.id)}
-                          title="Refresh verification status"
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" />
-                        </Button>
-                        {!isVerified && (
+                        {c.channel === 'email' && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => refreshVerifyMutation.mutate(c.id)}
+                            title="Refresh verification status"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {!isReady && (
                           <Button
                             size="sm"
                             variant="secondary"
@@ -356,11 +392,10 @@ export function TrustedContactsPage() {
                         <Button
                           size="sm"
                           variant="primary"
-                          disabled={!isVerified || testMutation.isPending}
+                          disabled={!isReady || testMutation.isPending}
                           onClick={() => testMutation.mutate(c.id)}
                         >
-                          <Send className="h-3.5 w-3.5" />
-                          Test
+                          <Send className="h-3.5 w-3.5" /> Test
                         </Button>
                         <Button
                           size="sm"
