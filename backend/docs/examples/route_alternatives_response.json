@@ -1,0 +1,3525 @@
+{
+ "request_id": "d9048c01-c31c-43a1-8dde-7ef0c9ba0144",
+ "generated_at": "2026-12-18T15:25:30.552005+05:30",
+ "departure_time": "2026-12-19T20:00:00+05:30",
+ "pickup": {
+  "lat": 31.1048,
+  "lon": 77.1734
+ },
+ "drop": {
+  "lat": 31.098,
+  "lon": 77.267
+ },
+ "hill_mode": "auto",
+ "provider": {
+  "name": "osrm",
+  "profile": "driving",
+  "alternatives_requested": true,
+  "routes_returned": 2,
+  "note": "Road geometry from OpenStreetMap data via OSRM. The public OSRM demo server is best-effort, uses a car profile and has no uptime guarantee."
+ },
+ "recommended_route_id": "route-0",
+ "recommendation": {
+  "route_id": "route-0",
+  "explanation": [
+   "route-0 is recommended: less exposure to amber/red conditions (590 vs 721).",
+   "9 moderate-risk segment(s) (8.9 km). Ride carefully."
+  ],
+  "ranking_rules": [
+   "1. Routes that cross an active road-closure report are excluded.",
+   "2. Fewer high-risk (red, 70-100) segments.",
+   "3. Lower maximum segment risk.",
+   "4. Less distance through high-risk segments.",
+   "5. Fewer segments without enough data to assess.",
+   "6. Lower exposure to amber/red conditions (sum of risk x km).",
+   "7. Shorter travel time, then shorter distance (tie-breakers only)."
+  ]
+ },
+ "routes": [
+  {
+   "route_id": "route-0",
+   "provider_index": 0,
+   "summary": "Road 0",
+   "distance_m": 8943.8,
+   "distance_km": 8.94,
+   "duration_s": 1287.9,
+   "duration_min": 21.5,
+   "start": {
+    "lat": 31.1048,
+    "lon": 77.1734
+   },
+   "destination": {
+    "lat": 31.098,
+    "lon": 77.267
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      77.1734,
+      31.1048
+     ],
+     [
+      77.175014,
+      31.104683
+     ],
+     [
+      77.176628,
+      31.104566
+     ],
+     [
+      77.178241,
+      31.104448
+     ],
+     [
+      77.179855,
+      31.104331
+     ],
+     [
+      77.181469,
+      31.104214
+     ],
+     [
+      77.183083,
+      31.104097
+     ],
+     [
+      77.184697,
+      31.103979
+     ],
+     [
+      77.18631,
+      31.103862
+     ],
+     [
+      77.187924,
+      31.103745
+     ],
+     [
+      77.189538,
+      31.103628
+     ],
+     [
+      77.191152,
+      31.10351
+     ],
+     [
+      77.192766,
+      31.103393
+     ],
+     [
+      77.194379,
+      31.103276
+     ],
+     [
+      77.195993,
+      31.103159
+     ],
+     [
+      77.197607,
+      31.103041
+     ],
+     [
+      77.199221,
+      31.102924
+     ],
+     [
+      77.200834,
+      31.102807
+     ],
+     [
+      77.202448,
+      31.10269
+     ],
+     [
+      77.204062,
+      31.102572
+     ],
+     [
+      77.205676,
+      31.102455
+     ],
+     [
+      77.20729,
+      31.102338
+     ],
+     [
+      77.208903,
+      31.102221
+     ],
+     [
+      77.210517,
+      31.102103
+     ],
+     [
+      77.212131,
+      31.101986
+     ],
+     [
+      77.213745,
+      31.101869
+     ],
+     [
+      77.215359,
+      31.101752
+     ],
+     [
+      77.216972,
+      31.101634
+     ],
+     [
+      77.218586,
+      31.101517
+     ],
+     [
+      77.2202,
+      31.1014
+     ],
+     [
+      77.221814,
+      31.101283
+     ],
+     [
+      77.223428,
+      31.101166
+     ],
+     [
+      77.225041,
+      31.101048
+     ],
+     [
+      77.226655,
+      31.100931
+     ],
+     [
+      77.228269,
+      31.100814
+     ],
+     [
+      77.229883,
+      31.100697
+     ],
+     [
+      77.231497,
+      31.100579
+     ],
+     [
+      77.23311,
+      31.100462
+     ],
+     [
+      77.234724,
+      31.100345
+     ],
+     [
+      77.236338,
+      31.100228
+     ],
+     [
+      77.237952,
+      31.10011
+     ],
+     [
+      77.239566,
+      31.099993
+     ],
+     [
+      77.241179,
+      31.099876
+     ],
+     [
+      77.242793,
+      31.099759
+     ],
+     [
+      77.244407,
+      31.099641
+     ],
+     [
+      77.246021,
+      31.099524
+     ],
+     [
+      77.247634,
+      31.099407
+     ],
+     [
+      77.249248,
+      31.09929
+     ],
+     [
+      77.250862,
+      31.099172
+     ],
+     [
+      77.252476,
+      31.099055
+     ],
+     [
+      77.25409,
+      31.098938
+     ],
+     [
+      77.255703,
+      31.098821
+     ],
+     [
+      77.257317,
+      31.098703
+     ],
+     [
+      77.258931,
+      31.098586
+     ],
+     [
+      77.260545,
+      31.098469
+     ],
+     [
+      77.262159,
+      31.098352
+     ],
+     [
+      77.263772,
+      31.098234
+     ],
+     [
+      77.265386,
+      31.098117
+     ],
+     [
+      77.267,
+      31.098
+     ]
+    ]
+   },
+   "steps": [
+    {
+     "instruction": "Start on Road 0",
+     "maneuver": "depart",
+     "modifier": null,
+     "road_name": "Road 0",
+     "distance_m": 8943.8,
+     "duration_s": 1287.9,
+     "location": {
+      "lat": 31.1048,
+      "lon": 77.1734
+     }
+    },
+    {
+     "instruction": "Arrive at destination",
+     "maneuver": "arrive",
+     "modifier": null,
+     "road_name": "",
+     "distance_m": 0.0,
+     "duration_s": 0.0,
+     "location": {
+      "lat": 31.098,
+      "lon": 77.267
+     }
+    }
+   ],
+   "waypoints": [
+    {
+     "name": "Start road",
+     "location": {
+      "lat": 31.1048,
+      "lon": 77.1734
+     },
+     "snap_distance_m": 5.0
+    },
+    {
+     "name": "End road",
+     "location": {
+      "lat": 31.098,
+      "lon": 77.267
+     },
+     "snap_distance_m": 5.0
+    }
+   ],
+   "rank": 1,
+   "recommended": true,
+   "excluded": false,
+   "exclusion_reason": null,
+   "risk_summary": {
+    "overall_risk": 66,
+    "level": "amber",
+    "main_hazard": "chill",
+    "max_segment_risk": 66,
+    "avg_segment_risk": 66.0,
+    "green_segments": 0,
+    "moderate_segments": 9,
+    "high_segments": 0,
+    "unassessed_segments": 0,
+    "high_risk_distance_m": 0.0,
+    "moderate_risk_distance_m": 8943.8,
+    "exposure_score": 590.3,
+    "closure_conflicts": 0,
+    "hill_segments": 9,
+    "text": "9 moderate-risk segment(s), 8.9 km. Ride carefully."
+   },
+   "segments": [
+    {
+     "segment_id": "route-0-seg-000",
+     "route_id": "route-0",
+     "index": 0,
+     "start": {
+      "lat": 31.1048,
+      "lon": 77.1734
+     },
+     "end": {
+      "lat": 31.10404,
+      "lon": 77.183866
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.1734,
+        31.1048
+       ],
+       [
+        77.175014,
+        31.104683
+       ],
+       [
+        77.176628,
+        31.104566
+       ],
+       [
+        77.178241,
+        31.104448
+       ],
+       [
+        77.179855,
+        31.104331
+       ],
+       [
+        77.181469,
+        31.104214
+       ],
+       [
+        77.183083,
+        31.104097
+       ],
+       [
+        77.183866,
+        31.10404
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 0.0,
+     "cumulative_distance_m": 1000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:00:00+05:30",
+     "eta_end": "2026-12-19T20:02:24+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2060.2,
+      "end_m": 2091.7,
+      "mean_m": 2075.9,
+      "slope_pct": 3.2
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2075.9499999999875,
+        "grade_pct": 3.2,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-0-seg-001",
+     "route_id": "route-0",
+     "index": 1,
+     "start": {
+      "lat": 31.10404,
+      "lon": 77.183866
+     },
+     "end": {
+      "lat": 31.103279,
+      "lon": 77.194331
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.183866,
+        31.10404
+       ],
+       [
+        77.184697,
+        31.103979
+       ],
+       [
+        77.18631,
+        31.103862
+       ],
+       [
+        77.187924,
+        31.103745
+       ],
+       [
+        77.189538,
+        31.103628
+       ],
+       [
+        77.191152,
+        31.10351
+       ],
+       [
+        77.192766,
+        31.103393
+       ],
+       [
+        77.194331,
+        31.103279
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 1000.0,
+     "cumulative_distance_m": 2000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:02:24+05:30",
+     "eta_end": "2026-12-19T20:04:48+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2091.7,
+      "end_m": 2122.9,
+      "mean_m": 2107.3,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2107.299999999984,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-0-seg-002",
+     "route_id": "route-0",
+     "index": 2,
+     "start": {
+      "lat": 31.103279,
+      "lon": 77.194331
+     },
+     "end": {
+      "lat": 31.102519,
+      "lon": 77.204797
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.194331,
+        31.103279
+       ],
+       [
+        77.194379,
+        31.103276
+       ],
+       [
+        77.195993,
+        31.103159
+       ],
+       [
+        77.197607,
+        31.103041
+       ],
+       [
+        77.199221,
+        31.102924
+       ],
+       [
+        77.200834,
+        31.102807
+       ],
+       [
+        77.202448,
+        31.10269
+       ],
+       [
+        77.204062,
+        31.102572
+       ],
+       [
+        77.204797,
+        31.102519
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 2000.0,
+     "cumulative_distance_m": 3000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:04:48+05:30",
+     "eta_end": "2026-12-19T20:07:12+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2122.9,
+      "end_m": 2154.4,
+      "mean_m": 2138.7,
+      "slope_pct": 3.2
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2138.6500000000015,
+        "grade_pct": 3.2,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-0-seg-003",
+     "route_id": "route-0",
+     "index": 3,
+     "start": {
+      "lat": 31.102519,
+      "lon": 77.204797
+     },
+     "end": {
+      "lat": 31.101759,
+      "lon": 77.215262
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.204797,
+        31.102519
+       ],
+       [
+        77.205676,
+        31.102455
+       ],
+       [
+        77.20729,
+        31.102338
+       ],
+       [
+        77.208903,
+        31.102221
+       ],
+       [
+        77.210517,
+        31.102103
+       ],
+       [
+        77.212131,
+        31.101986
+       ],
+       [
+        77.213745,
+        31.101869
+       ],
+       [
+        77.215262,
+        31.101759
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 3000.0,
+     "cumulative_distance_m": 4000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:07:12+05:30",
+     "eta_end": "2026-12-19T20:09:36+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2154.4,
+      "end_m": 2185.9,
+      "mean_m": 2170.2,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2170.1500000000024,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-0-seg-004",
+     "route_id": "route-0",
+     "index": 4,
+     "start": {
+      "lat": 31.101759,
+      "lon": 77.215262
+     },
+     "end": {
+      "lat": 31.100998,
+      "lon": 77.225728
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.215262,
+        31.101759
+       ],
+       [
+        77.215359,
+        31.101752
+       ],
+       [
+        77.216972,
+        31.101634
+       ],
+       [
+        77.218586,
+        31.101517
+       ],
+       [
+        77.2202,
+        31.1014
+       ],
+       [
+        77.221814,
+        31.101283
+       ],
+       [
+        77.223428,
+        31.101166
+       ],
+       [
+        77.225041,
+        31.101048
+       ],
+       [
+        77.225728,
+        31.100998
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 4000.0,
+     "cumulative_distance_m": 5000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:09:36+05:30",
+     "eta_end": "2026-12-19T20:12:00+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2185.9,
+      "end_m": 2217.1,
+      "mean_m": 2201.5,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2201.4999999999986,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-0-seg-005",
+     "route_id": "route-0",
+     "index": 5,
+     "start": {
+      "lat": 31.100998,
+      "lon": 77.225728
+     },
+     "end": {
+      "lat": 31.100238,
+      "lon": 77.236193
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.225728,
+        31.100998
+       ],
+       [
+        77.226655,
+        31.100931
+       ],
+       [
+        77.228269,
+        31.100814
+       ],
+       [
+        77.229883,
+        31.100697
+       ],
+       [
+        77.231497,
+        31.100579
+       ],
+       [
+        77.23311,
+        31.100462
+       ],
+       [
+        77.234724,
+        31.100345
+       ],
+       [
+        77.236193,
+        31.100238
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 5000.0,
+     "cumulative_distance_m": 6000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:12:00+05:30",
+     "eta_end": "2026-12-19T20:14:24+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2217.1,
+      "end_m": 2248.6,
+      "mean_m": 2232.8,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2232.849999999995,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-0-seg-006",
+     "route_id": "route-0",
+     "index": 6,
+     "start": {
+      "lat": 31.100238,
+      "lon": 77.236193
+     },
+     "end": {
+      "lat": 31.099478,
+      "lon": 77.246658
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.236193,
+        31.100238
+       ],
+       [
+        77.236338,
+        31.100228
+       ],
+       [
+        77.237952,
+        31.10011
+       ],
+       [
+        77.239566,
+        31.099993
+       ],
+       [
+        77.241179,
+        31.099876
+       ],
+       [
+        77.242793,
+        31.099759
+       ],
+       [
+        77.244407,
+        31.099641
+       ],
+       [
+        77.246021,
+        31.099524
+       ],
+       [
+        77.246658,
+        31.099478
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 6000.0,
+     "cumulative_distance_m": 7000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:14:24+05:30",
+     "eta_end": "2026-12-19T20:16:48+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2248.6,
+      "end_m": 2280.1,
+      "mean_m": 2264.3,
+      "slope_pct": 3.2
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2264.349999999996,
+        "grade_pct": 3.2,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-0-seg-007",
+     "route_id": "route-0",
+     "index": 7,
+     "start": {
+      "lat": 31.099478,
+      "lon": 77.246658
+     },
+     "end": {
+      "lat": 31.098718,
+      "lon": 77.257123
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.246658,
+        31.099478
+       ],
+       [
+        77.247634,
+        31.099407
+       ],
+       [
+        77.249248,
+        31.09929
+       ],
+       [
+        77.250862,
+        31.099172
+       ],
+       [
+        77.252476,
+        31.099055
+       ],
+       [
+        77.25409,
+        31.098938
+       ],
+       [
+        77.255703,
+        31.098821
+       ],
+       [
+        77.257123,
+        31.098718
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 7000.0,
+     "cumulative_distance_m": 8000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:16:48+05:30",
+     "eta_end": "2026-12-19T20:19:12+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2280.1,
+      "end_m": 2311.3,
+      "mean_m": 2295.7,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2295.6999999999925,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-0-seg-008",
+     "route_id": "route-0",
+     "index": 8,
+     "start": {
+      "lat": 31.098718,
+      "lon": 77.257123
+     },
+     "end": {
+      "lat": 31.098,
+      "lon": 77.267
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.257123,
+        31.098718
+       ],
+       [
+        77.257317,
+        31.098703
+       ],
+       [
+        77.258931,
+        31.098586
+       ],
+       [
+        77.260545,
+        31.098469
+       ],
+       [
+        77.262159,
+        31.098352
+       ],
+       [
+        77.263772,
+        31.098234
+       ],
+       [
+        77.265386,
+        31.098117
+       ],
+       [
+        77.267,
+        31.098
+       ]
+      ]
+     },
+     "distance_m": 943.8,
+     "start_offset_m": 8000.0,
+     "cumulative_distance_m": 8943.8,
+     "duration_s": 135.9,
+     "eta_start": "2026-12-19T20:19:12+05:30",
+     "eta_end": "2026-12-19T20:21:28+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2311.3,
+      "end_m": 2341.0,
+      "mean_m": 2326.1,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2326.14999999998,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    }
+   ]
+  },
+  {
+   "route_id": "route-1",
+   "provider_index": 1,
+   "summary": "Road 1",
+   "distance_m": 10926.7,
+   "distance_km": 10.93,
+   "duration_s": 1573.4,
+   "duration_min": 26.2,
+   "start": {
+    "lat": 31.1048,
+    "lon": 77.1734
+   },
+   "destination": {
+    "lat": 31.098,
+    "lon": 77.267
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      77.1734,
+      31.1048
+     ],
+     [
+      77.174756,
+      31.105548
+     ],
+     [
+      77.176111,
+      31.106296
+     ],
+     [
+      77.177467,
+      31.107044
+     ],
+     [
+      77.178822,
+      31.107793
+     ],
+     [
+      77.180178,
+      31.108541
+     ],
+     [
+      77.181533,
+      31.109289
+     ],
+     [
+      77.182889,
+      31.110037
+     ],
+     [
+      77.184244,
+      31.110785
+     ],
+     [
+      77.1856,
+      31.111533
+     ],
+     [
+      77.186956,
+      31.112281
+     ],
+     [
+      77.188311,
+      31.11303
+     ],
+     [
+      77.189667,
+      31.113778
+     ],
+     [
+      77.191022,
+      31.114526
+     ],
+     [
+      77.192378,
+      31.115274
+     ],
+     [
+      77.193733,
+      31.116022
+     ],
+     [
+      77.195089,
+      31.11677
+     ],
+     [
+      77.196444,
+      31.117519
+     ],
+     [
+      77.1978,
+      31.118267
+     ],
+     [
+      77.199156,
+      31.119015
+     ],
+     [
+      77.200511,
+      31.119763
+     ],
+     [
+      77.201867,
+      31.120511
+     ],
+     [
+      77.203222,
+      31.121259
+     ],
+     [
+      77.204578,
+      31.122007
+     ],
+     [
+      77.205933,
+      31.122756
+     ],
+     [
+      77.207289,
+      31.123504
+     ],
+     [
+      77.208644,
+      31.124252
+     ],
+     [
+      77.21,
+      31.125
+     ],
+     [
+      77.2116,
+      31.1248
+     ],
+     [
+      77.2132,
+      31.1246
+     ],
+     [
+      77.2148,
+      31.1244
+     ],
+     [
+      77.2164,
+      31.1242
+     ],
+     [
+      77.218,
+      31.124
+     ],
+     [
+      77.2196,
+      31.1238
+     ],
+     [
+      77.2212,
+      31.1236
+     ],
+     [
+      77.2228,
+      31.1234
+     ],
+     [
+      77.2244,
+      31.1232
+     ],
+     [
+      77.226,
+      31.123
+     ],
+     [
+      77.2276,
+      31.1228
+     ],
+     [
+      77.2292,
+      31.1226
+     ],
+     [
+      77.2308,
+      31.1224
+     ],
+     [
+      77.2324,
+      31.1222
+     ],
+     [
+      77.234,
+      31.122
+     ],
+     [
+      77.2356,
+      31.1218
+     ],
+     [
+      77.2372,
+      31.1216
+     ],
+     [
+      77.2388,
+      31.1214
+     ],
+     [
+      77.2404,
+      31.1212
+     ],
+     [
+      77.242,
+      31.121
+     ],
+     [
+      77.2436,
+      31.1208
+     ],
+     [
+      77.2452,
+      31.1206
+     ],
+     [
+      77.2468,
+      31.1204
+     ],
+     [
+      77.2484,
+      31.1202
+     ],
+     [
+      77.25,
+      31.12
+     ],
+     [
+      77.250895,
+      31.118842
+     ],
+     [
+      77.251789,
+      31.117684
+     ],
+     [
+      77.252684,
+      31.116526
+     ],
+     [
+      77.253579,
+      31.115368
+     ],
+     [
+      77.254474,
+      31.114211
+     ],
+     [
+      77.255368,
+      31.113053
+     ],
+     [
+      77.256263,
+      31.111895
+     ],
+     [
+      77.257158,
+      31.110737
+     ],
+     [
+      77.258053,
+      31.109579
+     ],
+     [
+      77.258947,
+      31.108421
+     ],
+     [
+      77.259842,
+      31.107263
+     ],
+     [
+      77.260737,
+      31.106105
+     ],
+     [
+      77.261632,
+      31.104947
+     ],
+     [
+      77.262526,
+      31.103789
+     ],
+     [
+      77.263421,
+      31.102632
+     ],
+     [
+      77.264316,
+      31.101474
+     ],
+     [
+      77.265211,
+      31.100316
+     ],
+     [
+      77.266105,
+      31.099158
+     ],
+     [
+      77.267,
+      31.098
+     ]
+    ]
+   },
+   "steps": [
+    {
+     "instruction": "Start on Road 1",
+     "maneuver": "depart",
+     "modifier": null,
+     "road_name": "Road 1",
+     "distance_m": 10926.7,
+     "duration_s": 1573.4,
+     "location": {
+      "lat": 31.1048,
+      "lon": 77.1734
+     }
+    },
+    {
+     "instruction": "Arrive at destination",
+     "maneuver": "arrive",
+     "modifier": null,
+     "road_name": "",
+     "distance_m": 0.0,
+     "duration_s": 0.0,
+     "location": {
+      "lat": 31.098,
+      "lon": 77.267
+     }
+    }
+   ],
+   "waypoints": [
+    {
+     "name": "Start road",
+     "location": {
+      "lat": 31.1048,
+      "lon": 77.1734
+     },
+     "snap_distance_m": 5.0
+    },
+    {
+     "name": "End road",
+     "location": {
+      "lat": 31.098,
+      "lon": 77.267
+     },
+     "snap_distance_m": 5.0
+    }
+   ],
+   "rank": 2,
+   "recommended": false,
+   "excluded": false,
+   "exclusion_reason": null,
+   "risk_summary": {
+    "overall_risk": 66,
+    "level": "amber",
+    "main_hazard": "chill",
+    "max_segment_risk": 66,
+    "avg_segment_risk": 66.0,
+    "green_segments": 0,
+    "moderate_segments": 11,
+    "high_segments": 0,
+    "unassessed_segments": 0,
+    "high_risk_distance_m": 0.0,
+    "moderate_risk_distance_m": 10926.7,
+    "exposure_score": 721.2,
+    "closure_conflicts": 0,
+    "hill_segments": 11,
+    "text": "11 moderate-risk segment(s), 10.9 km. Ride carefully."
+   },
+   "segments": [
+    {
+     "segment_id": "route-1-seg-000",
+     "route_id": "route-1",
+     "index": 0,
+     "start": {
+      "lat": 31.1048,
+      "lon": 77.1734
+     },
+     "end": {
+      "lat": 31.109672,
+      "lon": 77.182228
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.1734,
+        31.1048
+       ],
+       [
+        77.174756,
+        31.105548
+       ],
+       [
+        77.176111,
+        31.106296
+       ],
+       [
+        77.177467,
+        31.107044
+       ],
+       [
+        77.178822,
+        31.107793
+       ],
+       [
+        77.180178,
+        31.108541
+       ],
+       [
+        77.181533,
+        31.109289
+       ],
+       [
+        77.182228,
+        31.109672
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 0.0,
+     "cumulative_distance_m": 1000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:00:00+05:30",
+     "eta_end": "2026-12-19T20:02:24+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2060.2,
+      "end_m": 2086.6,
+      "mean_m": 2073.4,
+      "slope_pct": 2.6
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2073.399999999988,
+        "grade_pct": 2.6,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-001",
+     "route_id": "route-1",
+     "index": 1,
+     "start": {
+      "lat": 31.109672,
+      "lon": 77.182228
+     },
+     "end": {
+      "lat": 31.114545,
+      "lon": 77.191057
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.182228,
+        31.109672
+       ],
+       [
+        77.182889,
+        31.110037
+       ],
+       [
+        77.184244,
+        31.110785
+       ],
+       [
+        77.1856,
+        31.111533
+       ],
+       [
+        77.186956,
+        31.112281
+       ],
+       [
+        77.188311,
+        31.11303
+       ],
+       [
+        77.189667,
+        31.113778
+       ],
+       [
+        77.191022,
+        31.114526
+       ],
+       [
+        77.191057,
+        31.114545
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 1000.0,
+     "cumulative_distance_m": 2000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:02:24+05:30",
+     "eta_end": "2026-12-19T20:04:48+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2086.6,
+      "end_m": 2113.3,
+      "mean_m": 2099.9,
+      "slope_pct": 2.7
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2099.9499999999953,
+        "grade_pct": 2.7,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-002",
+     "route_id": "route-1",
+     "index": 2,
+     "start": {
+      "lat": 31.114545,
+      "lon": 77.191057
+     },
+     "end": {
+      "lat": 31.119418,
+      "lon": 77.199886
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.191057,
+        31.114545
+       ],
+       [
+        77.192378,
+        31.115274
+       ],
+       [
+        77.193733,
+        31.116022
+       ],
+       [
+        77.195089,
+        31.11677
+       ],
+       [
+        77.196444,
+        31.117519
+       ],
+       [
+        77.1978,
+        31.118267
+       ],
+       [
+        77.199156,
+        31.119015
+       ],
+       [
+        77.199886,
+        31.119418
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 2000.0,
+     "cumulative_distance_m": 3000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:04:48+05:30",
+     "eta_end": "2026-12-19T20:07:12+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2113.3,
+      "end_m": 2139.7,
+      "mean_m": 2126.5,
+      "slope_pct": 2.6
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2126.5000000000027,
+        "grade_pct": 2.6,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-003",
+     "route_id": "route-1",
+     "index": 3,
+     "start": {
+      "lat": 31.119418,
+      "lon": 77.199886
+     },
+     "end": {
+      "lat": 31.124291,
+      "lon": 77.208715
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.199886,
+        31.119418
+       ],
+       [
+        77.200511,
+        31.119763
+       ],
+       [
+        77.201867,
+        31.120511
+       ],
+       [
+        77.203222,
+        31.121259
+       ],
+       [
+        77.204578,
+        31.122007
+       ],
+       [
+        77.205933,
+        31.122756
+       ],
+       [
+        77.207289,
+        31.123504
+       ],
+       [
+        77.208644,
+        31.124252
+       ],
+       [
+        77.208715,
+        31.124291
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 3000.0,
+     "cumulative_distance_m": 4000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:07:12+05:30",
+     "eta_end": "2026-12-19T20:09:36+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2139.7,
+      "end_m": 2166.1,
+      "mean_m": 2152.9,
+      "slope_pct": 2.6
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2152.899999999984,
+        "grade_pct": 2.6,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-004",
+     "route_id": "route-1",
+     "index": 4,
+     "start": {
+      "lat": 31.124291,
+      "lon": 77.208715
+     },
+     "end": {
+      "lat": 31.12389,
+      "lon": 77.218883
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.208715,
+        31.124291
+       ],
+       [
+        77.21,
+        31.125
+       ],
+       [
+        77.2116,
+        31.1248
+       ],
+       [
+        77.2132,
+        31.1246
+       ],
+       [
+        77.2148,
+        31.1244
+       ],
+       [
+        77.2164,
+        31.1242
+       ],
+       [
+        77.218,
+        31.124
+       ],
+       [
+        77.218883,
+        31.12389
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 4000.0,
+     "cumulative_distance_m": 5000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:09:36+05:30",
+     "eta_end": "2026-12-19T20:12:00+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2166.1,
+      "end_m": 2196.7,
+      "mean_m": 2181.4,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2181.3999999999924,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-005",
+     "route_id": "route-1",
+     "index": 5,
+     "start": {
+      "lat": 31.12389,
+      "lon": 77.218883
+     },
+     "end": {
+      "lat": 31.12259,
+      "lon": 77.229278
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.218883,
+        31.12389
+       ],
+       [
+        77.2196,
+        31.1238
+       ],
+       [
+        77.2212,
+        31.1236
+       ],
+       [
+        77.2228,
+        31.1234
+       ],
+       [
+        77.2244,
+        31.1232
+       ],
+       [
+        77.226,
+        31.123
+       ],
+       [
+        77.2276,
+        31.1228
+       ],
+       [
+        77.2292,
+        31.1226
+       ],
+       [
+        77.229278,
+        31.12259
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 5000.0,
+     "cumulative_distance_m": 6000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:12:00+05:30",
+     "eta_end": "2026-12-19T20:14:24+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2196.7,
+      "end_m": 2227.9,
+      "mean_m": 2212.3,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.2
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2212.2999999999947,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-006",
+     "route_id": "route-1",
+     "index": 6,
+     "start": {
+      "lat": 31.12259,
+      "lon": 77.229278
+     },
+     "end": {
+      "lat": 31.121291,
+      "lon": 77.239673
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.229278,
+        31.12259
+       ],
+       [
+        77.2308,
+        31.1224
+       ],
+       [
+        77.2324,
+        31.1222
+       ],
+       [
+        77.234,
+        31.122
+       ],
+       [
+        77.2356,
+        31.1218
+       ],
+       [
+        77.2372,
+        31.1216
+       ],
+       [
+        77.2388,
+        31.1214
+       ],
+       [
+        77.239673,
+        31.121291
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 6000.0,
+     "cumulative_distance_m": 7000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:14:24+05:30",
+     "eta_end": "2026-12-19T20:16:48+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2227.9,
+      "end_m": 2259.1,
+      "mean_m": 2243.5,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2243.499999999986,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-007",
+     "route_id": "route-1",
+     "index": 7,
+     "start": {
+      "lat": 31.121291,
+      "lon": 77.239673
+     },
+     "end": {
+      "lat": 31.119951,
+      "lon": 77.250038
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.239673,
+        31.121291
+       ],
+       [
+        77.2404,
+        31.1212
+       ],
+       [
+        77.242,
+        31.121
+       ],
+       [
+        77.2436,
+        31.1208
+       ],
+       [
+        77.2452,
+        31.1206
+       ],
+       [
+        77.2468,
+        31.1204
+       ],
+       [
+        77.2484,
+        31.1202
+       ],
+       [
+        77.25,
+        31.12
+       ],
+       [
+        77.250038,
+        31.119951
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 7000.0,
+     "cumulative_distance_m": 8000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:16:48+05:30",
+     "eta_end": "2026-12-19T20:19:12+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2259.1,
+      "end_m": 2290.0,
+      "mean_m": 2274.5,
+      "slope_pct": 3.1
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2274.549999999994,
+        "grade_pct": 3.1,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-008",
+     "route_id": "route-1",
+     "index": 8,
+     "start": {
+      "lat": 31.119951,
+      "lon": 77.250038
+     },
+     "end": {
+      "lat": 31.11245,
+      "lon": 77.255834
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.250038,
+        31.119951
+       ],
+       [
+        77.250895,
+        31.118842
+       ],
+       [
+        77.251789,
+        31.117684
+       ],
+       [
+        77.252684,
+        31.116526
+       ],
+       [
+        77.253579,
+        31.115368
+       ],
+       [
+        77.254474,
+        31.114211
+       ],
+       [
+        77.255368,
+        31.113053
+       ],
+       [
+        77.255834,
+        31.11245
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 8000.0,
+     "cumulative_distance_m": 9000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:19:12+05:30",
+     "eta_end": "2026-12-19T20:21:36+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2290.0,
+      "end_m": 2307.4,
+      "mean_m": 2298.7,
+      "slope_pct": 1.7
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2298.6999999999853,
+        "grade_pct": 1.7,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-009",
+     "route_id": "route-1",
+     "index": 9,
+     "start": {
+      "lat": 31.11245,
+      "lon": 77.255834
+     },
+     "end": {
+      "lat": 31.10495,
+      "lon": 77.261629
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.255834,
+        31.11245
+       ],
+       [
+        77.256263,
+        31.111895
+       ],
+       [
+        77.257158,
+        31.110737
+       ],
+       [
+        77.258053,
+        31.109579
+       ],
+       [
+        77.258947,
+        31.108421
+       ],
+       [
+        77.259842,
+        31.107263
+       ],
+       [
+        77.260737,
+        31.106105
+       ],
+       [
+        77.261629,
+        31.10495
+       ]
+      ]
+     },
+     "distance_m": 1000.0,
+     "start_offset_m": 9000.0,
+     "cumulative_distance_m": 10000.0,
+     "duration_s": 144.0,
+     "eta_start": "2026-12-19T20:21:36+05:30",
+     "eta_end": "2026-12-19T20:24:00+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2307.4,
+      "end_m": 2324.8,
+      "mean_m": 2316.1,
+      "slope_pct": 1.7
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2316.0999999999876,
+        "grade_pct": 1.7,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    },
+    {
+     "segment_id": "route-1-seg-010",
+     "route_id": "route-1",
+     "index": 10,
+     "start": {
+      "lat": 31.10495,
+      "lon": 77.261629
+     },
+     "end": {
+      "lat": 31.098,
+      "lon": 77.267
+     },
+     "geometry": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        77.261629,
+        31.10495
+       ],
+       [
+        77.261632,
+        31.104947
+       ],
+       [
+        77.262526,
+        31.103789
+       ],
+       [
+        77.263421,
+        31.102632
+       ],
+       [
+        77.264316,
+        31.101474
+       ],
+       [
+        77.265211,
+        31.100316
+       ],
+       [
+        77.266105,
+        31.099158
+       ],
+       [
+        77.267,
+        31.098
+       ]
+      ]
+     },
+     "distance_m": 926.7,
+     "start_offset_m": 10000.0,
+     "cumulative_distance_m": 10926.7,
+     "duration_s": 133.4,
+     "eta_start": "2026-12-19T20:24:00+05:30",
+     "eta_end": "2026-12-19T20:26:13+05:30",
+     "elevation": {
+      "status": "ok",
+      "start_m": 2324.8,
+      "end_m": 2341.0,
+      "mean_m": 2332.9,
+      "slope_pct": 1.7
+     },
+     "hill_mode": {
+      "active": true,
+      "source": "elevation",
+      "mountain_hazard": false
+     },
+     "weather": {
+      "status": "ok",
+      "valid_hour": "2026-12-19T20:00:00+05:30",
+      "grid_cell": {
+       "lat": 31.1,
+       "lon": 77.25
+      },
+      "temp_c": 6.0,
+      "apparent_temp_c": null,
+      "humidity_pct": 70.0,
+      "visibility_m": 6000.0,
+      "wind_kmh": 12.0,
+      "precip_mm": 0.0,
+      "snowfall_cm": 0.0,
+      "pm25": 25.0,
+      "us_aqi": null,
+      "missing": []
+     },
+     "risk": {
+      "status": "ok",
+      "fog": 0,
+      "chill": 66,
+      "ice": 0,
+      "snow": 0,
+      "air": 0,
+      "weather_risk": 66,
+      "overall_risk": 66,
+      "level": "amber",
+      "classification": "moderate",
+      "color": "#f59e0b",
+      "main_hazard": "chill",
+      "reasons": [
+       "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+      ],
+      "feels_like_riding_c": 0.5,
+      "detail": {
+       "valid_hour": "2026-12-19T20:00:00+05:30",
+       "inputs": {
+        "visibility_m": 6000.0,
+        "temp_c": 6.0,
+        "wind_kmh": 12.0,
+        "humidity_pct": 70.0,
+        "rain_6h_mm": 3.6,
+        "snowfall_cm": 0.0,
+        "freezing_level_m": 2600.0,
+        "pm25": 25.0,
+        "elevation_m": 2332.899999999991,
+        "grade_pct": 1.7,
+        "hill_mode": true,
+        "closure_reported": false
+       },
+       "feels_like_riding_c": 0.5,
+       "scores": {
+        "fog": 0,
+        "chill": 66,
+        "ice": 0,
+        "snow": 0,
+        "air": 0
+       },
+       "ride_risk": 66,
+       "level": "amber",
+       "dominant": "chill",
+       "reasons": [
+        "Feels like 0.5 \u00b0C at 30 km/h riding speed"
+       ]
+      }
+     },
+     "hazard_reports": [],
+     "closure": false
+    }
+   ]
+  }
+ ],
+ "data_quality": {
+  "status": "ok",
+  "weather": "ok",
+  "elevation": "ok",
+  "hazards": "ok",
+  "weather_resolution_km": 5.0,
+  "notes": [
+   "Weather comes from a forecast grid of about 5 km: segments in the same grid cell share one forecast. It is not measured separately for each 1 km segment.",
+   "Each segment uses the forecast hour in which the rider is expected to reach its middle (departure time + OSRM travel time).",
+   "Elevation from open-meteo; slope = rise / horizontal distance.",
+   "AQI is informational and only shown where Open-Meteo provides it; air risk uses PM2.5."
+  ]
+ },
+ "disclaimer": "Risk scores are estimates from weather forecasts, terrain data and rider reports, using first-version thresholds that are not scientifically validated for riders. A low score is not a guarantee that a route is safe. Always follow local conditions, police and traffic advisories.",
+ "_note": "SYNTHETIC example: fake OSRM geometry and synthetic Shimla weather from tests/. Shape is exact; values are not real."
+}
