@@ -1,0 +1,28 @@
+# Web framework and server
+fastapi==0.168.2
+uvicorn[standard]==0.58.0
+
+# Database
+SQLAlchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.10
+
+# Validation and settings
+pydantic==2.14.4
+pydantic-settings==2.16.4
+
+# HTTP client for Open-Meteo / routing
+httpx==0.29.0
+
+# AWS (Polly, SNS, S3) and the safety check-in scheduler (v0.3)
+boto3==1.45.3
+APScheduler==3.11.3
+
+# Time zone database (needed on Windows for Asia/Kolkata)
+tzdata
+
+# Testing and linting (dev)
+pytest==9.2.0
+pytest-asyncio==1.5.0
+respx==0.23.1
+ruff==0.17.8
