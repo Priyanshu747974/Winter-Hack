@@ -1,0 +1,95 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --color-night-950: #050b14;
+  --color-night-900: #07111f;
+  --color-night-850: #0b192c;
+  --color-night-800: #0f213a;
+  --color-night-750: #142a48;
+  --color-night-700: #1d3659;
+  --color-risk-green: #22c55e;
+  --color-risk-amber: #f59e0b;
+  --color-risk-red: #ef4444;
+  --color-risk-unknown: #9ca3af;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    background-color: #07111f;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(14, 165, 233, 0.14), transparent),
+      radial-gradient(ellipse 60% 40% at 100% 100%, rgba(34, 211, 238, 0.06), transparent);
+    background-attachment: fixed;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 2px;
+  }
+}
+
+/* Leaflet dark styling & touch safety */
+.leaflet-container {
+  background: #0b192c;
+  font-family: inherit;
+  z-index: 1;
+}
+
+.leaflet-tile-pane {
+  filter: brightness(0.86) contrast(1.06) saturate(0.85);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #0f213a;
+  color: #f1f5f9;
+  border: 1px solid #1d3659;
+}
+
+.leaflet-control-attribution {
+  background: rgba(7, 17, 31, 0.82) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #38bdf8 !important;
+}
+
+.leaflet-control-zoom a {
+  background: #0f213a !important;
+  color: #e2e8f0 !important;
+  border-color: #1d3659 !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: #142a48 !important;
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #07111f;
+}
+::-webkit-scrollbar-thumb {
+  background: #1d3659;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #284b7a;
+}
