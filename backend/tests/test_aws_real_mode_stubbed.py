@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from app.integrations.aws.audio_storage import S3AudioStore, make_audio_store
 from app.integrations.aws.polly import BotoPolly, MockPolly, SpeechSynthesisError, make_polly
 from app.integrations.aws.session import AwsConfigurationError, make_client
-from app.integrations.aws.sns import BotoSns, MockSns, make_sns
+from app.integrations.aws.sns import BotoSns, MockSns, make_sns, recipient_key
 
 TOPIC = "arn:aws:sns:ap-south-1:123456789012:night-rider-safety-alerts"
 
@@ -60,6 +60,7 @@ def test_polly_real_error_becomes_fallback_error():
 def test_sns_subscribe_publish_and_status():
     sns = client("sns")
     sub_arn = TOPIC + ":abc"
+    key = recipient_key("Family@Example.com")  # letter case does not matter
     with Stubber(sns) as stub:
         stub.add_response(
             "subscribe",
@@ -68,7 +69,7 @@ def test_sns_subscribe_publish_and_status():
                 "TopicArn": TOPIC,
                 "Protocol": "email",
                 "Endpoint": "family@example.com",
-                "Attributes": {"FilterPolicy": json.dumps({"contact_id": ["c1"]})},
+                "Attributes": {"FilterPolicy": json.dumps({"recipient": [key]})},
                 "ReturnSubscriptionArn": True,
             },
         )
@@ -89,24 +90,40 @@ def test_sns_subscribe_publish_and_status():
                 "TopicArn": TOPIC,
                 "Subject": "NIGHT RIDER SAFETY ALERT: Ravi",
                 "Message": ANY,
-                "MessageAttributes": {"contact_id": {"DataType": "String", "StringValue": "c1"}},
+                "MessageAttributes": {"recipient": {"DataType": "String", "StringValue": key}},
             },
         )
         gw = BotoSns(sns, TOPIC)
         sub = gw.subscribe_email("family@example.com", "c1", "r1")
         assert sub.status == "pending_confirmation" and sub.subscription_arn == sub_arn
-        assert gw.subscription_status(sub_arn) == "pending_confirmation"
         assert gw.subscription_status(sub_arn) == "verified"
-        res = gw.publish_to_contact("c1", "NIGHT RIDER SAFETY ALERT: Ravi", "body")
+        res = gw.publish_to_contact("family@example.com", "NIGHT RIDER SAFETY ALERT: Ravi", "body")
         stub.assert_no_pending_responses()
     assert res.accepted and res.message_id == "m-1"
+
+
+def test_sns_contact_shared_by_two_riders_is_confirmed_once():
+    sns = client("sns")
+    sent = []
+    sns.meta.events.register(
+        "provide-client-params.sns.Subscribe", lambda params, **_: sent.append(params["Attributes"])
+    )
+    with Stubber(sns) as stub:
+        for pending in ("true", "false"):
+            stub.add_response("subscribe", {"SubscriptionArn": TOPIC + ":abc"})
+            stub.add_response("get_subscription_attributes", {"Attributes": {"PendingConfirmation": pending}})
+        gw = BotoSns(sns, TOPIC)
+        first = gw.subscribe_email("family@example.com", "c1", "r1")
+        second = gw.subscribe_email("family@example.com", "c2", "r2")
+    assert (first.status, second.status) == ("pending_confirmation", "verified")
+    assert sent[0] == sent[1]  # SNS refuses a second subscription with other attributes
 
 
 def test_sns_publish_failure_is_reported_not_raised():
     sns = client("sns")
     with Stubber(sns) as stub:
         stub.add_client_error("publish", "InternalError", "boom")
-        res = BotoSns(sns, TOPIC).publish_to_contact("c1", "s", "m")
+        res = BotoSns(sns, TOPIC).publish_to_contact("family@example.com", "s", "m")
     assert not res.accepted and res.error.startswith("InternalError")
 
 

@@ -124,6 +124,16 @@ def contacts_for_rider(db: Session, rider_id) -> list[TrustedContact]:
     return list(db.scalars(stmt))
 
 
+def destination_shared(db: Session, contact: TrustedContact) -> bool:
+    """Does any other contact entry use the same address?"""
+    stmt = select(TrustedContact.id).where(
+        TrustedContact.id != contact.id,
+        TrustedContact.channel == contact.channel,
+        TrustedContact.destination == contact.destination,
+    )
+    return db.scalar(stmt.limit(1)) is not None
+
+
 def notifiable_contacts(db: Session, rider_id, event_type: str, sms_enabled: bool) -> list[TrustedContact]:
     stmt = select(TrustedContact).where(
         TrustedContact.rider_id == rider_id,

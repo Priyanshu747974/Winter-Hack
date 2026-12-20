@@ -1,15 +1,17 @@
 """Notification gateway: MockSns (offline) and BotoSns (Amazon SNS).
 
 How email works with SNS: SNS cannot email an address directly. The address is
-subscribed to one topic and must click the confirmation link AWS sends. Each
-contact's subscription has a filter policy on its own `contact_id`, and each
-alert is published with that attribute, so one publish reaches exactly one
-contact. A successful publish means SNS *accepted* the message, not that it was
+subscribed to one topic and must click the confirmation link AWS sends. SNS
+allows one subscription per address, so riders who share a contact also share
+its subscription and its confirmation. The subscription has a filter policy on
+a key made from the address, and each alert is published with that key, so one
+publish reaches exactly one address. A successful publish means SNS *accepted* the message, not that it was
 delivered: SNS delivery-status logging does not cover email subscriptions.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import time
@@ -42,6 +44,11 @@ class SubscriptionResult:
     error: str | None = None
 
 
+def recipient_key(email: str) -> str:
+    """Stable key for an address, so the address itself is not put in message attributes."""
+    return hashlib.sha256(email.strip().lower().encode()).hexdigest()[:32]
+
+
 class NotificationGateway(Protocol):
     provider: str
 
@@ -51,7 +58,7 @@ class NotificationGateway(Protocol):
 
     def unsubscribe(self, subscription_arn: str | None) -> None: ...
 
-    def publish_to_contact(self, contact_id: str, subject: str, message: str) -> PublishResult: ...
+    def publish_to_contact(self, email: str, subject: str, message: str) -> PublishResult: ...
 
     def publish_sms(self, phone: str, message: str) -> PublishResult: ...
 
@@ -98,8 +105,8 @@ class MockSns:
         logger.warning("MOCK SNS publish to %s: nothing was sent", target)
         return PublishResult(True, message_id)
 
-    def publish_to_contact(self, contact_id: str, subject: str, message: str) -> PublishResult:
-        return self._publish(f"contact:{contact_id}", subject, message)
+    def publish_to_contact(self, email: str, subject: str, message: str) -> PublishResult:
+        return self._publish(f"contact:{recipient_key(email)}", subject, message)
 
     def publish_sms(self, phone: str, message: str) -> PublishResult:
         return self._publish("sms", "", message)
@@ -118,14 +125,21 @@ class BotoSns:
                 TopicArn=self.topic_arn,
                 Protocol="email",
                 Endpoint=email,
-                Attributes={"FilterPolicy": json.dumps({"contact_id": [contact_id]})},
+                Attributes={"FilterPolicy": json.dumps({"recipient": [recipient_key(email)]})},
                 ReturnSubscriptionArn=True,
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning("SNS subscribe failed: %s", safe_error(exc))
             return SubscriptionResult(FAILED, None, safe_error(exc))
-        logger.info("SNS subscribe contact %s -> pending confirmation", contact_id)
-        return SubscriptionResult(PENDING, resp.get("SubscriptionArn"))
+        arn = resp.get("SubscriptionArn")
+        try:
+            status = self.subscription_status(arn)  # already confirmed if another rider shares the contact
+        except Exception:  # noqa: BLE001 - logged there; refresh-verification checks again later
+            status = PENDING
+        if status not in (PENDING, VERIFIED):
+            status = PENDING
+        logger.info("SNS subscribe contact %s -> %s", contact_id, status)
+        return SubscriptionResult(status, arn)
 
     def subscription_status(self, subscription_arn: str | None) -> str:
         if not subscription_arn:
@@ -148,14 +162,14 @@ class BotoSns:
         except Exception as exc:  # noqa: BLE001 - a pending subscription cannot be removed; AWS expires it
             logger.info("SNS unsubscribe skipped: %s", safe_error(exc))
 
-    def publish_to_contact(self, contact_id: str, subject: str, message: str) -> PublishResult:
+    def publish_to_contact(self, email: str, subject: str, message: str) -> PublishResult:
         started = time.perf_counter()
         try:
             resp = self.client.publish(
                 TopicArn=self.topic_arn,
                 Subject=subject[:100],
                 Message=message,
-                MessageAttributes={"contact_id": {"DataType": "String", "StringValue": contact_id}},
+                MessageAttributes={"recipient": {"DataType": "String", "StringValue": recipient_key(email)}},
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning("SNS publish failed: %s", safe_error(exc))

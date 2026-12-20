@@ -133,7 +133,8 @@ def update(db: Session, rider: Rider, contact_id, data: ContactUpdate) -> Truste
 
 def delete(db: Session, rider: Rider, contact_id, gateway: NotificationGateway) -> None:
     c = get_owned(db, rider, contact_id)
-    gateway.unsubscribe(c.sns_subscription_arn)
+    if not safety_repo.destination_shared(db, c):  # other riders still need the subscription
+        gateway.unsubscribe(c.sns_subscription_arn)
     safety_repo.audit(db, rider.id, None, "contact_removed", {"contact_id": str(c.id)})
     db.delete(c)  # notification history keeps the row with contact_id = NULL
     db.commit()

@@ -243,7 +243,7 @@ def deliver_one(
     alert = db.get(SafetyAlert, ev.alert_id) if ev.alert_id else None
     subject, body = build_message(ev.type, rider, contact, session, alert, settings)
     if contact.channel == "email":
-        result = gateway.publish_to_contact(str(contact.id), subject, body)
+        result = gateway.publish_to_contact(contact.destination, subject, body)
     else:
         result = gateway.publish_sms(contact.destination, body)
 

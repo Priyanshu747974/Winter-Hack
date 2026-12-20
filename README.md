@@ -109,7 +109,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 │   │   └── main.py              # FastAPI app factory & lifespan
 │   ├── docs/                    # AWS_SETUP.md & route example response JSON
 │   ├── scripts/                 # Test DB init SQL
-│   ├── tests/                   # 283 automated pytest tests
+│   ├── tests/                   # 285 automated pytest tests
 │   ├── Dockerfile
 │   ├── alembic.ini
 │   ├── pyproject.toml
@@ -310,7 +310,7 @@ See [backend/docs/AWS_SETUP.md](backend/docs/AWS_SETUP.md) for configuring real 
 
 ## Testing & Verification
 
-### Backend (`pytest` — 283 tests, offline / MOCK AWS)
+### Backend (`pytest` — 285 tests, offline / MOCK AWS)
 
 ```powershell
 cd backend

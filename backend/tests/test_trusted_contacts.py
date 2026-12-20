@@ -45,6 +45,19 @@ def test_create_list_mask_update_delete(client, sns):
     assert sns.subscriptions == {}  # unsubscribed
 
 
+def test_removing_a_shared_contact_keeps_the_other_riders_alerts(client, sns, monkeypatch):
+    removed = []
+    monkeypatch.setattr(sns, "unsubscribe", removed.append)
+    _, h1 = new_rider(client)
+    _, h2 = new_rider(client)
+    c1 = add_contact(client, h1, email="shared@example.com")
+    c2 = add_contact(client, h2, email="Shared@Example.com")
+    assert client.delete(f"{API}/trusted-contacts/{c1['id']}", headers=h1).status_code == 204
+    assert removed == []
+    assert client.delete(f"{API}/trusted-contacts/{c2['id']}", headers=h2).status_code == 204
+    assert len(removed) == 1
+
+
 def test_sms_is_disabled_by_default(client, use_settings):
     base = get_settings()
     assert base.model_fields["notify"].default_factory().sms_enabled is False
