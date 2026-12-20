@@ -1,11 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
+from sqlalchemy import select
 
-from app.api.deps import DbDep
+from app.api.deps import DbDep, SettingsDep, get_rate_limiter
 from app.api.routes.alerts import alert_to_out
 from app.api.routes.rider_tokens import issue_token  # v0.3
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, UnauthorizedError
+from app.core.security import hash_pin, verify_pin
 from app.core.zones import get_zone
 from app.models import Rider
 from app.repositories import alert_repo, rider_repo, shift_repo
@@ -13,6 +15,7 @@ from app.schemas.alert import AlertOut
 from app.schemas.rider import (
     RiderCreate,
     RiderCreatedOut,
+    RiderLogin,
     RiderOut,
     RiderUpdate,
     TrustedContact,
@@ -37,6 +40,7 @@ def rider_to_out(r: Rider) -> RiderOut:
         id=r.id,
         display_name=r.display_name,
         phone=r.phone,
+        has_pin=bool(r.pin_hash),
         language=r.language,
         riding_speed_kmh=r.riding_speed_kmh,
         home_zone_id=r.home_zone_id,
@@ -75,6 +79,7 @@ def create_rider(body: RiderCreate, db: DbDep) -> RiderCreatedOut:
     rider = Rider(
         display_name=body.display_name,
         phone=body.phone,
+        pin_hash=hash_pin(body.pin) if body.pin else None,
         language=body.language,
         riding_speed_kmh=body.riding_speed_kmh,
         home_zone_id=_zone_id_or_404(body.home_zone_id),
@@ -88,6 +93,35 @@ def create_rider(body: RiderCreate, db: DbDep) -> RiderCreatedOut:
     return RiderCreatedOut(**rider_to_out(rider).model_dump(), access_token=token)
 
 
+@router.post(
+    "/login",
+    response_model=RiderCreatedOut,
+    summary="Sign in with phone number and 4-6 digit PIN",
+)
+def login_rider(
+    body: RiderLogin,
+    request: Request,
+    db: DbDep,
+    settings: SettingsDep,
+) -> RiderCreatedOut:
+    """Allows returning riders to sign in from any device using their phone + PIN."""
+    client = request.client.host if request.client else "unknown"
+    get_rate_limiter(request).check(f"login:{client}", settings.rate_limits.token_claim_per_hour, 3600)
+    matches = list(
+        db.scalars(
+            select(Rider)
+            .where(Rider.phone == body.phone, Rider.pin_hash.is_not(None))
+            .order_by(Rider.updated_at.desc())
+        )
+    )
+    rider = next((r for r in matches if r.pin_hash and verify_pin(body.pin, r.pin_hash)), None)
+    if rider is None:
+        raise UnauthorizedError("Invalid phone number or PIN.")
+    token = issue_token(db, rider.id)
+    db.commit()
+    return RiderCreatedOut(**rider_to_out(rider).model_dump(), access_token=token)
+
+
 @router.get("/{rider_id}", response_model=RiderOut, summary="Get a rider")
 def get_rider(rider_id: uuid.UUID, db: DbDep) -> RiderOut:
     return rider_to_out(_get_or_404(db, rider_id))
@@ -97,6 +131,10 @@ def get_rider(rider_id: uuid.UUID, db: DbDep) -> RiderOut:
 def update_rider(rider_id: uuid.UUID, body: RiderUpdate, db: DbDep) -> RiderOut:
     rider = _get_or_404(db, rider_id)
     changes = body.model_dump(exclude_unset=True)
+    if "pin" in changes:
+        pin_val = changes.pop("pin")
+        if pin_val:
+            rider.pin_hash = hash_pin(pin_val)
     if "home_zone_id" in changes:
         changes["home_zone_id"] = _zone_id_or_404(changes["home_zone_id"])
     for key, value in changes.items():

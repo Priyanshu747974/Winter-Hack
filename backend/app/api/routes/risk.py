@@ -224,7 +224,8 @@ async def compare_risk(
     if len(ordered) >= 2 and ordered[0].risk.ride_risk < ordered[1].risk.ride_risk:
         safer = ordered[0].location.name
     parts = [
-        f"{e.location.name}: {e.risk.level.value} {e.risk.ride_risk}/100 ({e.risk.dominant.value})"
+        f"{e.location.name}: {e.risk.level.value} {e.risk.ride_risk}/100 "
+        f"({'clear' if e.risk.ride_risk == 0 else e.risk.dominant.value})"
         for e in entries
     ]
     summary = "; ".join(parts) + (f". Safer now: {safer}." if safer else ". Similar risk.")

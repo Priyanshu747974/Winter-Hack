@@ -112,6 +112,8 @@ def assessment_to_schema(a: engine.RiskAssessment) -> RiskScore:
         level=a.level.value,
         dominant=a.dominant,
         reasons=a.reasons,
+        recommended_speed_kmh=a.recommended_speed_kmh,
+        speed_advice=a.speed_advice,
     )
 
 

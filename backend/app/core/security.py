@@ -7,6 +7,7 @@ Cognito can replace this later inside `api.deps.get_current_rider` only.
 """
 
 import hashlib
+import hmac
 import secrets
 
 TOKEN_PREFIX = "nrt_"
@@ -18,6 +19,25 @@ def new_token() -> str:
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def hash_pin(pin: str) -> str:
+    """Hash a 4-6 digit rider PIN using salted scrypt (stdlib, no extra deps)."""
+    salt = secrets.token_hex(16)
+    dk = hashlib.scrypt(pin.encode("utf-8"), salt=salt.encode("ascii"), n=2**14, r=8, p=1)
+    return f"scrypt${salt}${dk.hex()}"
+
+
+def verify_pin(pin: str, stored_hash: str) -> bool:
+    """Constant-time verification of a PIN against a stored scrypt hash."""
+    try:
+        algo, salt, expected_hex = stored_hash.split("$", 2)
+        if algo != "scrypt":
+            return False
+        dk = hashlib.scrypt(pin.encode("utf-8"), salt=salt.encode("ascii"), n=2**14, r=8, p=1)
+        return hmac.compare_digest(dk.hex(), expected_hex)
+    except ValueError:
+        return False
 
 
 def mask_email(value: str) -> str:

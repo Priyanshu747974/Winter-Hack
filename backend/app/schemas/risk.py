@@ -37,6 +37,10 @@ class RiskScore(BaseModel):
     level: RiskLevel
     dominant: Hazard
     reasons: list[str]
+    recommended_speed_kmh: int | None = Field(
+        None, ge=0, le=80, description="Condition-based safe riding speed limit (km/h)"
+    )
+    speed_advice: str | None = None
 
 
 class CurrentRiskOut(BaseModel):

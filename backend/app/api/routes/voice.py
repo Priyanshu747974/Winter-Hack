@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
@@ -13,6 +13,7 @@ from app.api.deps import (
     RiskServiceDep,
     SettingsDep,
     VoiceDep,
+    get_rate_limiter,
     rate_limit,
 )
 from app.core.errors import NotFoundError, ValidationFailedError
@@ -206,8 +207,17 @@ def submit_voice_hazard(
     response_model=SpokenText,
     summary="Spoken Hindi/English warning for a detected or nearby obstacle",
 )
-def obstacle_alert(body: ObstacleAlertIn, voice: VoiceDep) -> SpokenText:
+def obstacle_alert(
+    body: ObstacleAlertIn,
+    request: Request,
+    settings: SettingsDep,
+    voice: VoiceDep,
+) -> SpokenText:
     """Returns spoken audio (Amazon Polly when enabled, otherwise browser speech fallback)."""
+    client = request.client.host if request.client else "unknown"
+    get_rate_limiter(request).check(
+        f"obstacle_alert:{client}", settings.rate_limits.voice_per_min, 60.0
+    )
     text = obstacle_alert_text(
         body.category, body.distance_m, body.language.value, low_visibility=body.low_visibility
     )

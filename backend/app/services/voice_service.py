@@ -80,7 +80,10 @@ class VoiceService:
         try:
             if self.store.exists(audio_id):
                 return AudioRef(
-                    audio_id=audio_id, url=self.store.url(audio_id), provider="cache", cached=True
+                    audio_id=audio_id,
+                    url=self.store.url(audio_id),
+                    provider="mock" if self.polly.provider == "mock" else "cache",
+                    cached=True,
                 )
             if not generate:
                 return None

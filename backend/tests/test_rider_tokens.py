@@ -44,3 +44,25 @@ def test_old_rider_can_claim_once_then_rotate(client):
 
 def test_unknown_rider_token_claim(client):
     assert client.post(f"{API}/riders/00000000-0000-0000-0000-000000000000/access-token").status_code == 404
+
+
+def test_cross_device_login_with_phone_and_pin(client):
+    created = client.post(
+        f"{API}/riders",
+        json={"display_name": "Kiran", "phone": "9876509988", "pin": "1234"},
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["has_pin"] is True and "pin_hash" not in body
+    old_h = {"Authorization": f"Bearer {body['access_token']}"}
+
+    bad = client.post(f"{API}/riders/login", json={"phone": "+919876509988", "pin": "9999"})
+    assert bad.status_code == 401
+
+    ok = client.post(f"{API}/riders/login", json={"phone": "9876509988", "pin": "1234"})
+    assert ok.status_code == 200, ok.text
+    fresh_token = ok.json()["access_token"]
+    assert fresh_token.startswith("nrt_") and "pin_hash" not in ok.json()
+    assert client.get(f"{API}/trusted-contacts", headers=old_h).status_code == 401
+    new_h = {"Authorization": f"Bearer {fresh_token}"}
+    assert client.get(f"{API}/trusted-contacts", headers=new_h).status_code == 200

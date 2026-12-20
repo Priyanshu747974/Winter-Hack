@@ -256,6 +256,11 @@ class RouteAnalysisService:
             + (f" x {s.route_duration_factor}" if s.route_duration_factor != 1.0 else "")
             + ").",
         ]
+        for label, wp in zip(("Pickup", "Drop"), routes[0].waypoints if routes else [], strict=False):
+            if wp.snap_distance_m is not None and wp.snap_distance_m > 300.0:
+                notes.append(
+                    f"{label} was snapped {wp.snap_distance_m:.0f} m to the nearest routable road."
+                )
 
         prepared: list[_Prepared] = []
         for i, r in enumerate(routes):

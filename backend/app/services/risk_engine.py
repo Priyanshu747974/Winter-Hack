@@ -71,6 +71,8 @@ class RiskAssessment:
     reasons: list[str]
     valid_hour: datetime | None = None
     inputs: RiskInputs = field(default_factory=RiskInputs)
+    recommended_speed_kmh: int = 40
+    speed_advice: str = "Normal night riding conditions — stay alert."
 
 
 # --------------------------------------------------------------------------- #
@@ -289,6 +291,58 @@ def score_air(pm25: float | None, t: RiskThresholds) -> HazardScore:
     return HazardScore(score, f"PM2.5 {pm25:.0f} µg/m³")
 
 
+def recommended_speed_limit(
+    inputs: RiskInputs, scores: dict[str, int], t: RiskThresholds
+) -> tuple[int, str]:
+    """Compute a conservative max safe speed suggestion (km/h) from live conditions."""
+    if inputs.closure_reported:
+        return 0, "Road closure reported — do not enter, take an alternate route."
+
+    limit = 40
+    reasons: list[str] = []
+
+    vis = inputs.visibility_m
+    if vis is not None:
+        if vis < 50:
+            limit = min(limit, 10)
+            reasons.append(f"very dense fog ({vis:.0f} m)")
+        elif vis < 200:
+            limit = min(limit, 15)
+            reasons.append(f"dense fog ({vis:.0f} m)")
+        elif vis < 500:
+            limit = min(limit, 25)
+            reasons.append(f"moderate fog ({vis:.0f} m)")
+        elif vis < 1000:
+            limit = min(limit, 30)
+            reasons.append(f"mist ({vis:.0f} m)")
+
+    if scores.get("ice", 0) >= t.levels.red_from:
+        limit = min(limit, 15)
+        reasons.append("high black-ice risk")
+    elif scores.get("ice", 0) >= t.levels.amber_from:
+        limit = min(limit, 25)
+        reasons.append("possible black ice")
+
+    if scores.get("snow", 0) >= t.levels.red_from:
+        limit = min(limit, 15)
+        reasons.append("heavy snowfall")
+    elif scores.get("snow", 0) >= t.levels.amber_from:
+        limit = min(limit, 25)
+        reasons.append("snowfall")
+
+    if is_hill(inputs, t):
+        limit = min(limit, 25)
+        reasons.append("hill / steep slope")
+
+    if scores.get("chill", 0) >= t.levels.red_from:
+        limit = min(limit, 25)
+        reasons.append("severe wind chill")
+
+    if not reasons:
+        return limit, "Conditions look clear — maintain safe night distance."
+    return limit, f"Keep speed ≤ {limit} km/h due to {', '.join(reasons)}."
+
+
 # --------------------------------------------------------------------------- #
 # Combine
 # --------------------------------------------------------------------------- #
@@ -307,6 +361,7 @@ def assess(inputs: RiskInputs, t: RiskThresholds, valid_hour: datetime | None = 
     scores = {k: v.score for k, v in parts.items()}
     ride_risk = max(scores.values())
     dominant = max(DOMINANT_TIE_ORDER, key=lambda h: (scores[h], -DOMINANT_TIE_ORDER.index(h)))
+    rec_speed, speed_note = recommended_speed_limit(inputs, scores, t)
 
     # Reasons, worst first; only hazards that actually contribute.
     ordered = sorted(parts.items(), key=lambda kv: kv[1].score, reverse=True)
@@ -323,6 +378,8 @@ def assess(inputs: RiskInputs, t: RiskThresholds, valid_hour: datetime | None = 
         reasons=reasons,
         valid_hour=valid_hour,
         inputs=inputs,
+        recommended_speed_kmh=rec_speed,
+        speed_advice=speed_note,
     )
 
 

@@ -173,7 +173,7 @@ class Settings(BaseSettings):
     max_route_points: int = 20000  # geometry vertices per route
     max_departure_ahead_h: int = 48  # forecast horizon we trust for ETAs
     max_departure_past_h: int = 1
-    max_waypoint_snap_m: float = 1000.0  # pickup/drop further than this from a road = outside coverage
+    max_waypoint_snap_m: float = 4000.0  # pickup/drop further than this from a road = outside coverage
     # Supported service area (min_lat, max_lat, min_lon, max_lon). Default: India.
     routing_coverage_bbox: tuple[float, float, float, float] = (6.0, 37.6, 68.0, 97.5)
 
