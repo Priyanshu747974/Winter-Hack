@@ -18,6 +18,7 @@ import {
 import { riderApi } from '../api/services/riderApi';
 import type { Language, RiderOut } from '../api/types';
 import { TRANSLATIONS, type Translations } from '../constants/i18n';
+import { clearActiveRoute } from '../utils/activeRoute';
 
 export interface ActiveLocation {
   name: string;
@@ -178,7 +179,7 @@ export function RiderProvider({ children }: { children: ReactNode }) {
       setHasToken(false);
       setRider(null);
       setRiderId(null);
-      setAuthNotice('Your session has expired. Please sign in or create your profile again.');
+      setAuthNotice('Your session has expired. Please sign in again.');
     });
     return () => registerUnauthorizedHandler(null);
   }, []);
@@ -221,7 +222,10 @@ export function RiderProvider({ children }: { children: ReactNode }) {
   const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
 
   const logout = useCallback(() => {
+    const token = getStoredToken();
     clearStoredSession();
+    clearActiveRoute();
+    if (token) void riderApi.logoutRider(token).catch(() => undefined);
     setRider(null);
     setRiderId(null);
     setHasToken(false);

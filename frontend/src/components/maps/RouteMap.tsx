@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import L from 'leaflet';
-import { GeoJSON, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { CircleMarker, GeoJSON, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import type {
   AnalysedRoute,
   Coordinates,
@@ -60,6 +60,21 @@ function BoundsController({
   return null;
 }
 
+function FollowRider({ position }: { position: Coordinates | null }) {
+  const map = useMap();
+  const following = position !== null;
+
+  useEffect(() => {
+    if (following) map.setZoom(Math.max(map.getZoom(), 16));
+  }, [map, following]);
+
+  useEffect(() => {
+    if (position) map.panTo([position.lat, position.lon]);
+  }, [map, position]);
+
+  return null;
+}
+
 export function RouteMap({
   pickup,
   drop,
@@ -67,6 +82,7 @@ export function RouteMap({
   selectedRouteId,
   selectedSegmentId,
   hazards = [],
+  rider = null,
   onMapClick,
   onSelectRoute,
   onSelectSegment,
@@ -78,6 +94,8 @@ export function RouteMap({
   selectedRouteId: string | null;
   selectedSegmentId: string | null;
   hazards?: NearbyHazard[];
+  /** Live position; the map follows it. */
+  rider?: Coordinates | null;
   onMapClick?: (coords: Coordinates) => void;
   onSelectRoute?: (routeId: string) => void;
   onSelectSegment?: (segment: RouteSegmentOut) => void;
@@ -107,6 +125,7 @@ export function RouteMap({
         />
         <MapClickHandler onMapClick={onMapClick} />
         <BoundsController pickup={pickup} drop={drop} routes={routes} />
+        <FollowRider position={rider} />
 
         {/* Alternative route underlays */}
         {orderedRoutes
@@ -180,6 +199,14 @@ export function RouteMap({
               {drop.lat.toFixed(5)}, {drop.lon.toFixed(5)}
             </Popup>
           </Marker>
+        )}
+
+        {rider && (
+          <CircleMarker
+            center={[rider.lat, rider.lon]}
+            radius={9}
+            pathOptions={{ color: '#FFFFFF', weight: 3, fillColor: '#1D4ED8', fillOpacity: 1 }}
+          />
         )}
 
         {hazards.map((h) => (

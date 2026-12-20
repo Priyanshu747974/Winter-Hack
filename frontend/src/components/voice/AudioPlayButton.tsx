@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { resolveBackendAssetUrl } from '../../api/client';
 import type { SpokenText } from '../../api/types';
 import { isSpeechSynthesisSupported, speakWithBrowser } from '../../utils/speech';
+import { hasRecordedAudio } from '../../utils/voicePlayer';
 import { Button } from '../common/Card';
 
 /**
@@ -15,7 +16,7 @@ export function AudioPlayButton({ item, compact = false }: { item: SpokenText; c
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
 
-  const hasRealAudio = Boolean(item.audio?.url && item.audio.provider !== 'mock');
+  const hasRealAudio = hasRecordedAudio(item);
 
   const speakFallback = async () => {
     if (!isSpeechSynthesisSupported()) {

@@ -6,34 +6,23 @@ import { CheckCircle2, Clock, Mail, Phone, Plus, RefreshCw, Send, Trash2 } from 
 import { toast } from 'sonner';
 import { getErrorMessage } from '../api/errors';
 import { contactApi } from '../api/services/contactApi';
-import type { ContactChannel, NotifyOn } from '../api/types';
+import type { NotifyOn } from '../api/types';
 import { Button, Card, CardHeader } from '../components/common/Card';
 import { AuthRequiredCard, EmptyState, ErrorBanner, LoadingState } from '../components/common/StateBanner';
 import { NOTIFY_ON_OPTIONS } from '../constants/hazards';
 import { useRider } from '../context/RiderContext';
-import { nameSchema, optionalEmailSchema, phoneSchema } from '../utils/validation';
+import { emailSchema, nameSchema, phoneSchema } from '../utils/validation';
 
-const contactSchema = z
-  .object({
-    name: nameSchema,
-    relationship: z.string().trim().max(40, 'Max 40 characters').optional(),
-    channel: z.enum(['sms', 'email']),
-    phone: phoneSchema,
-    email: optionalEmailSchema,
-    notify_on: z
-      .array(z.enum(['missed_checkin', 'inactivity', 'manual_sos']))
-      .min(1, 'Select at least one alert event'),
-    consent: z.boolean().refine((v) => v === true, 'Confirm this person agreed to receive safety alerts'),
-  })
-  .superRefine((data, ctx) => {
-    if (data.channel === 'email' && !data.email) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['email'],
-        message: 'Email address is required when Email alerts are selected',
-      });
-    }
-  });
+const contactSchema = z.object({
+  name: nameSchema,
+  relationship: z.string().trim().max(40, 'Max 40 characters').optional(),
+  phone: phoneSchema,
+  email: emailSchema,
+  notify_on: z
+    .array(z.enum(['missed_checkin', 'inactivity', 'manual_sos']))
+    .min(1, 'Select at least one alert event'),
+  consent: z.boolean().refine((v) => v === true, 'Confirm this person agreed to receive safety alerts'),
+});
 
 type ContactFormValues = z.infer<typeof contactSchema>;
 
@@ -47,7 +36,6 @@ export function TrustedContactsPage() {
     defaultValues: {
       name: '',
       relationship: '',
-      channel: 'sms',
       phone: '',
       email: '',
       notify_on: ['missed_checkin', 'inactivity', 'manual_sos'],
@@ -55,7 +43,6 @@ export function TrustedContactsPage() {
     },
   });
 
-  const channel = form.watch('channel');
   const notifyOn = form.watch('notify_on');
 
   const contactsQuery = useQuery({
@@ -75,9 +62,9 @@ export function TrustedContactsPage() {
       contactApi.create({
         name: values.name,
         relationship: values.relationship || null,
-        channel: values.channel as ContactChannel,
+        channel: 'email',
         phone: values.phone,
-        email: values.email || null,
+        email: values.email,
         notify_on: values.notify_on as NotifyOn[],
         consent: values.consent,
       }),
@@ -85,7 +72,6 @@ export function TrustedContactsPage() {
       form.reset({
         name: '',
         relationship: '',
-        channel: 'sms',
         phone: '',
         email: '',
         notify_on: ['missed_checkin', 'inactivity', 'manual_sos'],
@@ -93,7 +79,7 @@ export function TrustedContactsPage() {
       });
       toast.success(
         created.verification_status === 'pending_confirmation'
-          ? 'Contact added. Ask them to confirm the verification message.'
+          ? 'Contact added. Ask them to open the email we sent and confirm it.'
           : 'Trusted contact added.',
       );
       refresh();
@@ -170,7 +156,7 @@ export function TrustedContactsPage() {
           <Card className="lg:col-span-5">
             <CardHeader
               title={`Add Contact (${count}/3)`}
-              subtitle="A valid phone number is required for SMS alerts."
+              subtitle="Alerts are sent by email, after your contact confirms the first email."
             />
             <form
               onSubmit={form.handleSubmit((values) => createMutation.mutate(values))}
@@ -193,7 +179,7 @@ export function TrustedContactsPage() {
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div>
                 <div>
                   <label htmlFor="tc-rel" className="mb-1 block font-medium text-[#3F4441]">
                     Relationship
@@ -205,19 +191,6 @@ export function TrustedContactsPage() {
                     placeholder="brother / parent"
                     className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
                   />
-                </div>
-                <div>
-                  <label htmlFor="tc-channel" className="mb-1 block font-medium text-[#3F4441]">
-                    Primary Channel
-                  </label>
-                  <select
-                    id="tc-channel"
-                    {...form.register('channel')}
-                    className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
-                  >
-                    <option value="sms">SMS</option>
-                    <option value="email">Email</option>
-                  </select>
                 </div>
               </div>
 
@@ -241,7 +214,7 @@ export function TrustedContactsPage() {
 
               <div>
                 <label htmlFor="tc-email" className="mb-1 block font-medium text-[#3F4441]">
-                  Email {channel === 'email' ? '*' : '(optional)'}
+                  Email *
                 </label>
                 <input
                   id="tc-email"
@@ -347,7 +320,7 @@ export function TrustedContactsPage() {
                         {c.channel === 'email' && c.phone_masked && (
                           <p className="flex items-center gap-1.5 text-xs text-[#5A5E5B]">
                             <Phone className="h-3.5 w-3.5 text-[#78716C]" />
-                            SMS: <code className="font-mono">{c.phone_masked}</code>
+                            Phone: <code className="font-mono">{c.phone_masked}</code>
                           </p>
                         )}
                         <div className="flex flex-wrap gap-1.5 pt-1">

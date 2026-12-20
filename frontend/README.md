@@ -29,12 +29,12 @@ frontend/
 │   ├── components/
 │   │   ├── common/               # Card, Button, RiskBadge, LocationPicker, State banners
 │   │   ├── layout/               # AppShell (desktop sidebar + mobile bottom nav)
-│   │   ├── maps/                 # Leaflet RouteMap, PlaceSearchInput, SegmentDetailDrawer
+│   │   ├── maps/                 # Leaflet RouteMap, LiveGuidance, PlaceSearchInput, SegmentDetailDrawer
 │   │   ├── risk/                 # 5-hazard bar breakdown
 │   │   └── voice/                # AudioPlayButton (real Polly/cached MP3 + browser fallback)
 │   ├── constants/                # Hazard enums, quick Indian cities, risk colors, EN/HI translations
 │   ├── context/                  # RiderContext (localStorage session, active location, 401 reset)
-│   ├── hooks/                    # useDebounce, useBackendStatus
+│   ├── hooks/                    # useDebounce, useBackendStatus, useLivePosition, useWakeLock
 │   ├── pages/                    # 12 lazy-loaded application views
 │   ├── styles/                   # Tailwind CSS v4 + daylight theme tokens
 │   ├── utils/                    # IST formatting, timezone ISO helper, Zod validation, speech, Leaflet icons
@@ -102,8 +102,9 @@ Open: **http://localhost:5173**
 ## 7. Production Build & Checks
 
 ```bash
-npm run typecheck   # tsc --noEmit
+npm run typecheck   # tsc -b
 npm run lint        # eslint .
+npm test            # route guidance tests (needs Node.js 24)
 npm run build       # tsc -b && vite build
 npm run preview     # preview production bundle on port 5173
 ```
@@ -113,12 +114,12 @@ npm run preview     # preview production bundle on port 5173
 | Route | Page | Backend Integration |
 |---|---|---|
 | `/` | Landing Page | Product overview & risk formula explanation (no fake live readings) |
-| `/onboarding` | Rider Profile / Sign In | `POST /riders` (New Rider, optional 4–6 digit PIN), `POST /riders/login` (phone + PIN Sign In) |
+| `/onboarding` | Rider Profile / Sign In | `POST /riders` (New Rider, 4–6 digit PIN), `POST /riders/login` (phone + PIN Sign In) |
 | `/dashboard` | Dashboard | Live 30 s polling of `/weather/current`, `/risk/current` (with suggested max speed), `/shift/plan`, `/safety/sessions/active`, `/trusted-contacts` |
-| `/routes` | Route Planner & Live Map | `POST /route/alternatives` (60 s auto-refresh, safe-speed & fog guidance, spoken alert), `GET /route/geocode`, `GET /route/reverse-geocode`, `GET /hazards/nearby`, `GET /detection-events/nearby` |
+| `/routes` | Route Planner & Live Map | `POST /route/alternatives` (60 s auto-refresh, safe-speed & fog guidance, spoken alert; "Ride This Route" saves the route on the device), `GET /route/geocode`, `GET /route/reverse-geocode`, `GET /hazards/nearby`, `GET /detection-events/nearby` |
 | `/weather` | Weather & Risk Details | `/weather/current`, `/weather/hourly`, `/risk/current`, `/risk/hourly`, `/risk/explain`, `/risk/compare` (any 2 places in India), collapsible `/risk/methodology` |
 | `/shifts` | Shift Planner | `GET /shift/plan`, `POST /shift/logs` (`zone_id` or `lat`/`lon`/`location_name`), `POST /shift/logs/{id}/end`, `GET /riders/{id}/shift-logs` |
-| `/safety` | Live Safety Session | `/safety/sessions*`, `/safety/location-update`, `/safety/checkins/*`, auto-voice live risk/obstacle co-pilot, manual SOS + live GPS streaming to `/alerts/{id}/location` |
+| `/safety` | Live Safety Session | `/safety/sessions*`, `/safety/location-update`, `/safety/checkins/*`, auto-voice live risk/obstacle co-pilot, live guidance on the saved route (position, next turn, off-route, hazards ahead), screen kept on while riding, manual SOS + live GPS streaming to `/alerts/{id}/location` |
 | `/hazards` | Hazard Reports | `POST /hazards`, `GET /hazards/nearby`, `POST /voice/hazard-report/parse`, `POST /voice/hazard-report` (microphone cleanly stops on unmount) |
 | `/contacts` | Trusted Contacts | `GET/POST /trusted-contacts` (strict E.164 phone validation), `PATCH/DELETE /{id}`, `/refresh-verification`, `/resend-verification`, `/test` |
 | `/notifications` | Notification History | `GET /notifications` |
@@ -128,8 +129,8 @@ npm run preview     # preview production bundle on port 5173
 ## 9. Authentication Behavior
 
 - Rider registration (`POST /api/v1/riders`) returns a one-time Bearer token (`access_token`) managed silently behind the scenes — no raw tokens are shown in the UI.
-- Returning riders can set an optional 4–6 digit PIN during registration or in Settings and sign in from any device via `POST /api/v1/riders/login`.
-- Session credentials are stored in browser **`localStorage`** and cleared on sign out or on expired `401` responses (excluding failed login attempts).
+- Riders choose a 4–6 digit PIN during registration and sign in from any device via `POST /api/v1/riders/login`.
+- Session credentials are stored in browser **`localStorage`** and cleared on sign out (which also ends the session on the server) or on expired `401` responses (excluding failed login attempts).
 - The Axios interceptor attaches `Authorization: Bearer <token>` only to requests targeting `VITE_API_BASE_URL` (never to third-party domains).
 - Safe riding speeds are recommended automatically from live conditions (`recommended_speed_kmh`), so manual riding-speed inputs are no longer shown on Onboarding, Route Planner, or Settings.
 
@@ -137,7 +138,8 @@ npm run preview     # preview production bundle on port 5173
 
 - Geolocation is only requested after an explicit user click (route pickup/drop, hazard pin, manual SOS) or while a consented active safety session has auto-updates enabled.
 - All normal backend coordinate objects use `{ lat, lon }`; GeoJSON route geometries use `[lon, lat]` and are rendered directly via React Leaflet `<GeoJSON>`.
-- Background tracking is **not reliable** when a browser tab is closed or a phone screen is locked.
+- Location and guidance stop when the page is closed, another app is open or the screen is off. During a ride the app asks the phone to keep the screen on (Screen Wake Lock) and says so when that is not possible.
+- The app can be added to the home screen (`public/manifest.webmanifest`). It has no offline mode: live risk and alerts need a connection.
 - **Emergency disclaimer:** Night Rider is a safety monitoring assistant, not an emergency service. In an emergency, call **112**.
 
 ## 11. Backend Endpoint Notes & Discrepancies
@@ -148,7 +150,7 @@ The frontend uses the **actual** FastAPI v0.3 routes and schemas:
 - Voice hazard submit: `POST /api/v1/voice/hazard-report`
 - Voice audio retrieval: `GET /api/v1/voice/audio/{audio_id}.mp3` (uses exact URL returned in `audio.url`)
 - Safety location update: `POST /api/v1/safety/location-update`
-- Trusted contacts creation uses `email` or `phone` (depending on `channel`), returning `destination_masked`.
+- Trusted contacts are always created with `channel: "email"`. SMS is not offered, because SMS to Indian numbers needs DLT registration.
 - Detection event categories are strictly `truck`, `car`, `bus`, `motorcycle`, `cattle`, `animal_herd`, `other_obstacle`; extra image/video fields are forbidden by the backend.
 
 ## 12. Features Requiring Real AWS Setup

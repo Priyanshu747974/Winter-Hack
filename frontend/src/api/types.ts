@@ -577,7 +577,6 @@ export type HazardType =
 export type ReportSource = 'voice' | 'tap';
 
 export interface HazardCreate {
-  rider_id?: string | null;
   type: HazardType;
   severity: number;
   lat: number;
@@ -588,7 +587,6 @@ export interface HazardCreate {
 
 export interface HazardOut {
   id: string;
-  rider_id: string | null;
   type: HazardType;
   severity: number;
   lat: number;

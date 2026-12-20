@@ -39,6 +39,12 @@ export const riderApi = {
     const { data } = await apiClient.post<RiderCreatedOut>(ENDPOINTS.riderLogin, payload);
     return data;
   },
+  /** End this device's session on the server too. The token is passed in: it is already cleared here. */
+  async logoutRider(token: string): Promise<void> {
+    await apiClient.post(ENDPOINTS.riderLogout, undefined, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  },
   async getRider(riderId: string): Promise<RiderOut> {
     const { data } = await apiClient.get<RiderOut>(ENDPOINTS.rider(riderId));
     return data;

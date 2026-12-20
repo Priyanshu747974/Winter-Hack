@@ -16,8 +16,6 @@ import {
   normalizePhone,
   optionalEmailSchema,
   optionalPhoneSchema,
-  optionalPinSchema,
-  PHONE_ERROR_MESSAGE,
   phoneSchema,
   pinSchema,
   ridingSpeedSchema,
@@ -27,7 +25,7 @@ const registerSchema = z
   .object({
     display_name: nameSchema,
     phone: phoneSchema,
-    pin: optionalPinSchema,
+    pin: pinSchema,
     language: z.enum(['hi', 'en']),
     riding_speed_kmh: ridingSpeedSchema,
     home_zone_id: z.string().optional(),
@@ -50,13 +48,14 @@ const registerSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['tc_phone'],
-        message: 'Contact phone number is required for safety SMS alerts',
+        message: 'Contact phone number is required',
       });
-    } else if (normalizePhone(data.tc_phone) === null) {
+    }
+    if (!data.tc_email) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['tc_phone'],
-        message: PHONE_ERROR_MESSAGE,
+        path: ['tc_email'],
+        message: 'Contact email is required, because alerts are sent by email',
       });
     }
     if (!data.tc_consent) {
@@ -119,22 +118,14 @@ export function OnboardingPage() {
     setSubmitting(true);
     try {
       const normalizedContactPhone = values.tc_phone ? normalizePhone(values.tc_phone) : null;
-      const hasContact = Boolean(values.tc_name && normalizedContactPhone);
 
       const created = await riderApi.createRider({
         display_name: values.display_name,
         phone: values.phone,
-        pin: values.pin || null,
+        pin: values.pin,
         language: values.language,
         riding_speed_kmh: values.riding_speed_kmh,
         home_zone_id: values.home_zone_id || null,
-        trusted_contact: hasContact
-          ? {
-              name: values.tc_name!,
-              phone: normalizedContactPhone!,
-              email: values.tc_email || null,
-            }
-          : null,
       });
 
       if (!created.access_token) {
@@ -145,13 +136,13 @@ export function OnboardingPage() {
       saveAuthenticatedRider(created, created.access_token);
       syncHomeLocation(values.home_zone_id);
 
-      if (hasContact && values.tc_consent) {
+      if (values.tc_name && normalizedContactPhone && values.tc_email && values.tc_consent) {
         try {
           await contactApi.create({
-            name: values.tc_name!,
-            channel: 'sms',
-            phone: normalizedContactPhone!,
-            email: values.tc_email || null,
+            name: values.tc_name,
+            channel: 'email',
+            phone: normalizedContactPhone,
+            email: values.tc_email,
             notify_on: ['missed_checkin', 'inactivity', 'manual_sos'],
             consent: true,
           });
@@ -294,7 +285,7 @@ export function OnboardingPage() {
 
               <div>
                 <label htmlFor="pin" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
-                  4–6 Digit Sign-In PIN (optional)
+                  4–6 Digit Sign-In PIN *
                 </label>
                 <input
                   id="pin"
@@ -302,7 +293,7 @@ export function OnboardingPage() {
                   inputMode="numeric"
                   maxLength={6}
                   {...form.register('pin')}
-                  placeholder="Use on other devices"
+                  placeholder="You need it to sign in again"
                   className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
                 />
                 {form.formState.errors.pin && (
@@ -347,8 +338,8 @@ export function OnboardingPage() {
               <div className="flex items-start gap-2 text-xs text-[#3F4441]">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0E5A4E]" />
                 <span>
-                  Add a trusted emergency contact now (optional). If added, both <strong>name</strong> and{' '}
-                  <strong>phone number</strong> are required for SMS safety alerts.
+                  Add a trusted emergency contact now (optional). Alerts are sent by <strong>email</strong>.
+                  Your contact must open the confirmation email first, or no alerts will reach them.
                 </span>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -383,7 +374,7 @@ export function OnboardingPage() {
                     type="email"
                     maxLength={254}
                     {...form.register('tc_email')}
-                    placeholder="Email (optional)"
+                    placeholder="Contact email"
                     aria-label="Trusted contact email"
                     className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-xs"
                   />

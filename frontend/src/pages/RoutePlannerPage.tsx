@@ -11,7 +11,7 @@ import {
   ShieldAlert,
   Volume2,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../api/errors';
 import { detectionApi } from '../api/services/detectionApi';
@@ -32,11 +32,13 @@ import { PlaceSearchInput } from '../components/maps/PlaceSearchInput';
 import { RouteMap } from '../components/maps/RouteMap';
 import { SegmentDetailDrawer } from '../components/maps/SegmentDetailDrawer';
 import { useRider } from '../context/RiderContext';
+import { saveActiveRoute } from '../utils/activeRoute';
 import {
   formatDurationMin,
   localDateTimeInputToIsoWithOffset,
   nowAsDateTimeLocalInput,
 } from '../utils/format';
+import { routeLabel, withRouteLabels } from '../utils/routeGuidance';
 import { isSpeechSynthesisSupported, speakWithBrowser } from '../utils/speech';
 
 function computeRouteSafeSpeed(route: AnalysedRoute): { limit: number; advice: string; fogCount: number } {
@@ -114,12 +116,21 @@ function computeRouteSafeSpeed(route: AnalysedRoute): { limit: number; advice: s
   return { limit, advice: `Recommended max speed ${limit} km/h (${reasons.join(', ')}).`, fogCount };
 }
 
+/** Sent here by live guidance when the rider has left the route. */
+interface ReplanState {
+  pickup: Coordinates | null;
+  drop: Coordinates;
+  dropName: string;
+}
+
 export function RoutePlannerPage() {
   const { rider, language } = useRider();
-  const [pickupQuery, setPickupQuery] = useState('');
-  const [dropQuery, setDropQuery] = useState('');
-  const [pickup, setPickup] = useState<Coordinates | null>(null);
-  const [drop, setDrop] = useState<Coordinates | null>(null);
+  const navigate = useNavigate();
+  const replan = useLocation().state as ReplanState | null;
+  const [pickupQuery, setPickupQuery] = useState(replan?.pickup ? 'Current location' : '');
+  const [dropQuery, setDropQuery] = useState(replan?.dropName ?? '');
+  const [pickup, setPickup] = useState<Coordinates | null>(replan?.pickup ?? null);
+  const [drop, setDrop] = useState<Coordinates | null>(replan?.drop ?? null);
   const [pinTarget, setPinTarget] = useState<'pickup' | 'drop'>('pickup');
 
   const [departureLocal, setDepartureLocal] = useState(nowAsDateTimeLocalInput);
@@ -181,6 +192,25 @@ export function RoutePlannerPage() {
       toast.error(getErrorMessage(err));
     },
   });
+
+  useEffect(() => {
+    if (replan?.pickup) analyseMutation.mutate();
+    // once, on arrival from live guidance
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleRideRoute = (route: AnalysedRoute) => {
+    if (!pickup || !drop) return;
+    const saved = saveActiveRoute({
+      route,
+      pickup,
+      destination: drop,
+      destinationName: dropQuery.split(',')[0].trim() || 'your destination',
+      savedAt: new Date().toISOString(),
+    });
+    if (saved) navigate('/safety');
+    else toast.error('This route could not be saved on your device.');
+  };
 
   // Real-time refresh of route conditions every 60s once a route is loaded
   useEffect(() => {
@@ -483,12 +513,14 @@ export function RoutePlannerPage() {
                         <Volume2 className="h-3.5 w-3.5 text-[#0E5A4E]" />
                         Speak Guidance
                       </Button>
-                      <Link
-                        to="/safety"
-                        className="inline-flex min-h-[34px] items-center rounded-lg bg-[#0E5A4E] px-3 text-xs font-medium text-white hover:bg-[#0A463D]"
+                      <Button
+                        size="sm"
+                        onClick={() => handleRideRoute(selectedRoute)}
+                        disabled={selectedRoute.excluded}
                       >
-                        Start Safety Session
-                      </Link>
+                        <Navigation className="h-3.5 w-3.5" />
+                        Ride This Route
+                      </Button>
                     </div>
                   </div>
                 </Card>
@@ -504,12 +536,12 @@ export function RoutePlannerPage() {
                   <div className="space-y-1">
                     <p className="text-sm font-semibold text-[#171918]">
                       {analysis.recommended_route_id
-                        ? `Recommended: ${analysis.recommended_route_id}`
+                        ? `Recommended: ${routeLabel(analysis.recommended_route_id)}`
                         : 'No recommendation available'}
                     </p>
                     {analysis.recommendation.explanation.map((line, i) => (
                       <p key={i} className="text-xs text-[#3F4441]">
-                        {line}
+                        {withRouteLabels(line)}
                       </p>
                     ))}
                   </div>
@@ -538,7 +570,7 @@ export function RoutePlannerPage() {
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-semibold text-[#171918]">
-                              #{route.rank} • {route.route_id}
+                              #{route.rank} • {routeLabel(route.route_id)}
                             </span>
                             {route.recommended && (
                               <span className="rounded-full bg-[#E7F5ED] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#14653A]">
@@ -587,7 +619,7 @@ export function RoutePlannerPage() {
                       </div>
                       <p className="mt-1.5 text-xs text-[#5A5E5B]">{s.text}</p>
                       {route.exclusion_reason && (
-                        <p className="mt-1 text-xs font-medium text-[#A61B11]">{route.exclusion_reason}</p>
+                        <p className="mt-1 text-xs font-medium text-[#A61B11]">{withRouteLabels(route.exclusion_reason)}</p>
                       )}
                     </button>
                   );
@@ -597,7 +629,7 @@ export function RoutePlannerPage() {
               {selectedRoute && (
                 <Card className="p-4">
                   <p className="mb-2 text-xs font-semibold text-[#171918]">
-                    Segments on {selectedRoute.route_id}
+                    Segments on {routeLabel(selectedRoute.route_id)}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedRoute.segments.map((seg) => (

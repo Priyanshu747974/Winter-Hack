@@ -2,7 +2,10 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
 
-export const API_BASE_URL = (RAW_BASE_URL || 'http://127.0.0.1:8001/api/v1').replace(/\/+$/, '');
+// The local address is for development only and is left out of production builds
+const DEFAULT_BASE_URL = import.meta.env.DEV ? 'http://127.0.0.1:8001/api/v1' : '/api/v1';
+
+export const API_BASE_URL = (RAW_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '');
 
 /** Origin used to resolve relative backend URLs such as /api/v1/voice/audio/{id}.mp3 */
 export const API_ORIGIN = (() => {
@@ -101,7 +104,7 @@ apiClient.interceptors.response.use(
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       const reqUrl = error.config?.url ?? '';
       const sentAuth = Boolean(error.config?.headers?.Authorization);
-      if (sentAuth && !reqUrl.includes('/riders/login')) {
+      if (sentAuth && !/\/riders\/log(in|out)$/.test(reqUrl)) {
         onUnauthorizedCallback?.();
       }
     }

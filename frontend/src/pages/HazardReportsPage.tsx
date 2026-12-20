@@ -7,7 +7,7 @@ import { hazardApi } from '../api/services/hazardApi';
 import { voiceApi } from '../api/services/voiceApi';
 import type { Coordinates, HazardParseOut, HazardType } from '../api/types';
 import { Button, Card, CardHeader } from '../components/common/Card';
-import { EmptyState, ErrorBanner, LoadingState } from '../components/common/StateBanner';
+import { AuthRequiredCard, EmptyState, ErrorBanner, LoadingState } from '../components/common/StateBanner';
 import { RouteMap } from '../components/maps/RouteMap';
 import { AudioPlayButton } from '../components/voice/AudioPlayButton';
 import { HAZARD_REPORT_TYPES } from '../constants/hazards';
@@ -21,7 +21,7 @@ import {
 
 export function HazardReportsPage() {
   const queryClient = useQueryClient();
-  const { riderId, hasToken, language, activeLocation, t } = useRider();
+  const { hasToken, language, activeLocation, t } = useRider();
 
   const [tab, setTab] = useState<'tap' | 'voice'>('tap');
   const [coords, setCoords] = useState<Coordinates | null>(
@@ -56,7 +56,6 @@ export function HazardReportsPage() {
     mutationFn: () => {
       if (!coords) throw new Error('Select a location on the map.');
       return hazardApi.create({
-        rider_id: riderId || null,
         type: hazardType,
         severity,
         lat: coords.lat,
@@ -199,7 +198,9 @@ export function HazardReportsPage() {
               </Button>
             </div>
 
-            {tab === 'tap' ? (
+            {!hasToken ? (
+              <AuthRequiredCard />
+            ) : tab === 'tap' ? (
               <div className="space-y-4">
                 <div>
                   <label htmlFor="hazard-type" className="mb-1 block text-xs font-medium text-[#3F4441]">
@@ -259,10 +260,6 @@ export function HazardReportsPage() {
                   {tapMutation.isPending ? 'Submitting…' : 'Submit Report'}
                 </Button>
               </div>
-            ) : !hasToken ? (
-              <p className="text-xs text-[#925400]">
-                Create your rider profile first to submit voice hazard reports.
-              </p>
             ) : (
               <div className="space-y-4">
                 <p className="text-xs text-[#5A5E5B]">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertOctagon,
@@ -30,12 +30,24 @@ import { AuthRequiredCard, LoadingState } from '../components/common/StateBanner
 import { AudioPlayButton } from '../components/voice/AudioPlayButton';
 import { EMERGENCY_DISCLAIMER } from '../constants/hazards';
 import { useRider } from '../context/RiderContext';
+import { useLivePosition } from '../hooks/useLivePosition';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { clearActiveRoute, loadActiveRoute } from '../utils/activeRoute';
 import { formatDateTimeIST, formatTimeIST } from '../utils/format';
-import { isSpeechSynthesisSupported, speakWithBrowser } from '../utils/speech';
+import { speakTextInTurn } from '../utils/voicePlayer';
+
+// The map library is only downloaded when there is a route to show
+const LiveGuidance = lazy(() =>
+  import('../components/maps/LiveGuidance').then((m) => ({ default: m.LiveGuidance })),
+);
 
 export function SafetyPage() {
   const queryClient = useQueryClient();
-  const { riderId, hasToken, language, activeLocation, t } = useRider();
+  const { rider, riderId, hasToken, language, activeLocation, t } = useRider();
+
+  const [activeRoute, setActiveRoute] = useState(loadActiveRoute);
+  const [guiding, setGuiding] = useState(false);
+  const { position, error: positionError } = useLivePosition(guiding);
 
   const [consentLocation, setConsentLocation] = useState(false);
   const [consentNotify, setConsentNotify] = useState(false);
@@ -61,6 +73,8 @@ export function SafetyPage() {
   });
 
   const activeSession = sessionQuery.data ?? null;
+  const monitoring = activeSession?.status === 'active';
+  const wakeLock = useWakeLock(monitoring || guiding);
 
   // Use the rider's actual live session coordinates first, falling back to selected location
   const liveLat = activeSession?.last_lat ?? activeLocation?.lat ?? null;
@@ -91,8 +105,13 @@ export function SafetyPage() {
 
   // Real-time risk + nearby obstacles tracking the rider's moving coordinates
   const liveRiskQuery = useQuery({
-    queryKey: ['risk', 'live-safety', liveLat, liveLon],
-    queryFn: () => riskApi.getCurrent({ lat: liveLat!, lon: liveLon! }),
+    queryKey: ['risk', 'live-safety', liveLat, liveLon, rider?.riding_speed_kmh],
+    queryFn: () =>
+      riskApi.getCurrent({
+        lat: liveLat!,
+        lon: liveLon!,
+        riding_speed_kmh: rider?.riding_speed_kmh ?? 30,
+      }),
     enabled: Boolean(activeSession?.status === 'active' && hasLiveCoords),
     refetchInterval: 30_000,
   });
@@ -140,14 +159,13 @@ export function SafetyPage() {
         ? `सावधान! ${hazardHi} का जोखिम ${risk.ride_risk} है। गति ${speed} किलोमीटर प्रति घंटा से कम रखें।`
         : `Caution! ${risk.dominant} risk is ${risk.ride_risk} out of 100. Keep your speed below ${speed} kilometers per hour.`;
     setLastSpokenNote(text);
-    if (isSpeechSynthesisSupported()) {
-      void speakWithBrowser(text, language).catch(() => {});
-    }
+    speakTextInTurn(text, language);
   }, [activeSession, autoVoiceEnabled, liveRiskQuery.data, language]);
 
   // Automatically speak approaching obstacles during active safety session
   useEffect(() => {
-    if (!activeSession || activeSession.status !== 'active' || !autoVoiceEnabled) return;
+    // Live guidance announces what is ahead on the route; do not also announce what is behind
+    if (!activeSession || activeSession.status !== 'active' || !autoVoiceEnabled || guiding) return;
     const items = liveObstaclesQuery.data?.detections ?? [];
     for (const det of items) {
       if (spokenObstacleIdsRef.current.has(det.id)) continue;
@@ -155,12 +173,10 @@ export function SafetyPage() {
       const text = language === 'hi' ? det.warning_text_hi : det.warning_text_en;
       setLastSpokenNote(text);
       toast.warning(text);
-      if (isSpeechSynthesisSupported()) {
-        void speakWithBrowser(text, language).catch(() => {});
-      }
+      speakTextInTurn(text, language);
       break;
     }
-  }, [activeSession, autoVoiceEnabled, liveObstaclesQuery.data, language]);
+  }, [activeSession, autoVoiceEnabled, liveObstaclesQuery.data, language, guiding]);
 
   const refreshSafety = () => {
     queryClient.invalidateQueries({ queryKey: ['safety'] });
@@ -267,7 +283,8 @@ export function SafetyPage() {
       },
       (geoErr) => {
         setLastGpsNote(`GPS unavailable: ${geoErr.message}`);
-        setTrackingEnabled(false);
+        // A lost signal comes back; only a refused permission ends tracking
+        if (geoErr.code === geoErr.PERMISSION_DENIED) setTrackingEnabled(false);
       },
       { enableHighAccuracy: true, timeout: 10000 },
     );
@@ -337,7 +354,13 @@ export function SafetyPage() {
     const raise = async (lat: number, lon: number) => {
       try {
         const alert = await alertApi.create({ rider_id: riderId, lat, lon, trigger: 'manual' });
-        toast.success(`SOS recorded (${alert.status}). Call 112 in any real emergency.`);
+        if (alert.status === 'notified') {
+          toast.success('SOS sent to your trusted contacts. Call 112 in any real emergency.');
+        } else {
+          toast.error('SOS saved, but no trusted contact could be alerted. Call 112 now if you need help.', {
+            duration: 15_000,
+          });
+        }
         queryClient.invalidateQueries({ queryKey: ['rider', 'alerts'] });
       } catch (err) {
         toast.error(getErrorMessage(err));
@@ -437,6 +460,24 @@ export function SafetyPage() {
             </div>
           )}
 
+          {activeRoute && (
+            <Suspense fallback={<LoadingState label="Loading your route..." />}>
+              <LiveGuidance
+                active={activeRoute}
+                running={guiding}
+                onRunningChange={setGuiding}
+                onClear={() => {
+                  clearActiveRoute();
+                  setActiveRoute(null);
+                }}
+                position={position}
+                positionError={positionError}
+                language={language}
+                lowVisibility={isLowVisibility}
+              />
+            </Suspense>
+          )}
+
           {/* Session Card */}
           <Card>
             <CardHeader
@@ -465,7 +506,8 @@ export function SafetyPage() {
                     />
                     <span className="text-[#171918]">
                       <strong>Location Consent (Required):</strong> Track my GPS position while this session
-                      is active. Stops when I pause, end the session, or close the tab.
+                      is active and this page is open. Stops when I pause, end the session, close the page, or
+                      turn the screen off.
                     </span>
                   </label>
                   <label className="flex items-start gap-2.5 cursor-pointer">
@@ -536,7 +578,13 @@ export function SafetyPage() {
                         <p className="font-semibold text-[#171918]">Live GPS &amp; Voice Co-Pilot</p>
                         <p className="mt-0.5 text-[#3F4441]">
                           Automatically speaks hazard, safe speed, and nearby obstacle alerts as you move.
-                          Keep this tab open while riding.
+                          Keep this page open with the screen on: your phone stops sharing location with
+                          it when the screen is off or another app is open.
+                        </p>
+                        <p className="mt-1 font-medium text-[#0E5A4E]">
+                          {wakeLock === 'on'
+                            ? 'Your screen will stay on while you ride.'
+                            : 'Your screen may turn off by itself. Set a longer screen timeout on your phone.'}
                         </p>
                         {lastGpsNote && <p className="mt-1 font-medium text-[#0E5A4E]">{lastGpsNote}</p>}
                         {lastSpokenNote && (
@@ -570,7 +618,7 @@ export function SafetyPage() {
                           to="/routes"
                           className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#0E5A4E] px-3 text-xs font-medium text-white hover:bg-[#0A463D]"
                         >
-                          <MapIcon className="h-3.5 w-3.5" /> Route Map
+                          <MapIcon className="h-3.5 w-3.5" /> Plan Route
                         </Link>
                       </div>
                     </div>
