@@ -72,5 +72,11 @@ None.
 
 ## Database
 
-No schema change and no migration. Route results depend on the live forecast and on reports that expire,
+No schema change and no migration for v0.2 routing. Route results depend on the live forecast and on reports that expire,
 so they are not stored.
+
+## Subsequent Updates (Pan-India & Safe Speed)
+
+- `MAX_WAYPOINT_SNAP_M` raised from `1000.0` m to `4000.0` m (in `backend/app/core/config.py` and `.env.example`) so rural, coastal, and hill pins away from main arterial roads still route cleanly.
+- `RouteAnalysisService.analyse()` now appends a `data_quality.notes` warning whenever pickup or drop snaps more than `300 m` to the nearest routable road.
+- `risk_engine.recommended_speed_limit()` computes `recommended_speed_kmh` and `speed_advice` on every `RiskScore` based on visibility/fog, black ice, snowfall, hill terrain, and severe wind chill (mirrored per-route in the frontend Route Planner).

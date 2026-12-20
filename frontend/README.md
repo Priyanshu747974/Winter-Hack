@@ -1,10 +1,10 @@
 # Night Rider — Frontend
 
-React + Vite + TypeScript frontend for **Night Rider Backend v0.3**, a winter safety co-pilot for night delivery riders in North India.
+React + Vite + TypeScript frontend for **Night Rider**, a night delivery safety co-pilot covering all of **India** (plains, coastal cities, and hills).
 
 Tagline: **"Ride Smarter. Stay Safer."**
 
-> **Backend Protection Notice:** This frontend connects directly to the existing FastAPI v0.3 backend in `../backend/` without modifying any backend code, schemas, migrations, or AWS integrations.
+Daylight utility UI redesign connecting directly to the FastAPI v0.3 backend (`../backend/`) with silent token management, pan-India place search, condition-based safe speed suggestions, on-device obstacle detection, and live safety session voice co-pilot.
 
 ---
 
@@ -27,17 +27,17 @@ frontend/
 │   │   ├── types.ts              # Strict TypeScript contracts matching Pydantic schemas
 │   │   └── services/             # Domain-grouped API service modules
 │   ├── components/
-│   │   ├── common/               # Card, Button, RiskBadge, ZoneSelector, State banners
+│   │   ├── common/               # Card, Button, RiskBadge, LocationPicker, State banners
 │   │   ├── layout/               # AppShell (desktop sidebar + mobile bottom nav)
 │   │   ├── maps/                 # Leaflet RouteMap, PlaceSearchInput, SegmentDetailDrawer
 │   │   ├── risk/                 # 5-hazard bar breakdown
-│   │   └── voice/                # AudioPlayButton (backend audio + browser fallback)
-│   ├── constants/                # Hazard enums, risk colors, EN/HI translations
-│   ├── context/                  # RiderContext (sessionStorage auth, prefs, 401 notice)
+│   │   └── voice/                # AudioPlayButton (real Polly/cached MP3 + browser fallback)
+│   ├── constants/                # Hazard enums, quick Indian cities, risk colors, EN/HI translations
+│   ├── context/                  # RiderContext (localStorage session, active location, 401 reset)
 │   ├── hooks/                    # useDebounce, useBackendStatus
-│   ├── pages/                    # 12 application views
-│   ├── styles/                   # Tailwind CSS v4 + Leaflet dark overrides
-│   ├── utils/                    # IST formatting, timezone ISO helper, speech, Leaflet icons
+│   ├── pages/                    # 12 lazy-loaded application views
+│   ├── styles/                   # Tailwind CSS v4 + daylight theme tokens
+│   ├── utils/                    # IST formatting, timezone ISO helper, Zod validation, speech, Leaflet icons
 │   ├── main.tsx
 │   └── vite-env.d.ts
 ├── .env.example
@@ -55,6 +55,7 @@ frontend/
 - **Maps:** Leaflet, React Leaflet v5, OpenStreetMap tiles
 - **Forms & Validation:** React Hook Form, Zod
 - **Charts:** Recharts
+- **On-Device ML:** TensorFlow.js (`@tensorflow/tfjs`, `@tensorflow-models/coco-ssd`)
 - **Toasts:** Sonner
 
 ## 3. Prerequisites
@@ -112,26 +113,25 @@ npm run preview     # preview production bundle on port 5173
 | Route | Page | Backend Integration |
 |---|---|---|
 | `/` | Landing Page | Product overview & risk formula explanation (no fake live readings) |
-| `/onboarding` | Rider Onboarding | `POST /riders`, token claim/rotate `POST /riders/{id}/access-token` |
-| `/dashboard` | Dashboard | `/health`, `/zones`, `/weather/current`, `/risk/current`, `/shift/plan`, `/safety/sessions/active`, `/safety/checkins/pending`, `/trusted-contacts` |
-| `/routes` | Route Planner & Live Map | `POST /route/alternatives`, `GET /route/geocode`, `GET /route/reverse-geocode`, `GET /hazards/nearby` |
-| `/weather` | Weather & Risk Details | `/weather/current`, `/weather/hourly`, `/risk/current`, `/risk/hourly`, `/risk/explain`, `/risk/compare`, `/risk/methodology` |
-| `/shifts` | Shift Planner | `GET /shift/plan`, `POST /shift/logs`, `POST /shift/logs/{id}/end`, `GET /riders/{id}/shift-logs` |
-| `/safety` | Safety Monitoring & Voice | `/safety/sessions*`, `/safety/location-update`, `/safety/checkins/*`, `/alerts`, `/voice/warnings`, `/voice/phrases` |
-| `/hazards` | Hazard Reports | `POST /hazards`, `GET /hazards/nearby`, `POST /voice/hazard-report/parse`, `POST /voice/hazard-report` |
-| `/contacts` | Trusted Contacts | `GET/POST /trusted-contacts`, `PATCH/DELETE /{id}`, `/refresh-verification`, `/resend-verification`, `/test` |
+| `/onboarding` | Rider Profile / Sign In | `POST /riders` (New Rider, optional 4–6 digit PIN), `POST /riders/login` (phone + PIN Sign In) |
+| `/dashboard` | Dashboard | Live 30 s polling of `/weather/current`, `/risk/current` (with suggested max speed), `/shift/plan`, `/safety/sessions/active`, `/trusted-contacts` |
+| `/routes` | Route Planner & Live Map | `POST /route/alternatives` (60 s auto-refresh, safe-speed & fog guidance, spoken alert), `GET /route/geocode`, `GET /route/reverse-geocode`, `GET /hazards/nearby`, `GET /detection-events/nearby` |
+| `/weather` | Weather & Risk Details | `/weather/current`, `/weather/hourly`, `/risk/current`, `/risk/hourly`, `/risk/explain`, `/risk/compare` (any 2 places in India), collapsible `/risk/methodology` |
+| `/shifts` | Shift Planner | `GET /shift/plan`, `POST /shift/logs` (`zone_id` or `lat`/`lon`/`location_name`), `POST /shift/logs/{id}/end`, `GET /riders/{id}/shift-logs` |
+| `/safety` | Live Safety Session | `/safety/sessions*`, `/safety/location-update`, `/safety/checkins/*`, auto-voice live risk/obstacle co-pilot, manual SOS + live GPS streaming to `/alerts/{id}/location` |
+| `/hazards` | Hazard Reports | `POST /hazards`, `GET /hazards/nearby`, `POST /voice/hazard-report/parse`, `POST /voice/hazard-report` (microphone cleanly stops on unmount) |
+| `/contacts` | Trusted Contacts | `GET/POST /trusted-contacts` (strict E.164 phone validation), `PATCH/DELETE /{id}`, `/refresh-verification`, `/resend-verification`, `/test` |
 | `/notifications` | Notification History | `GET /notifications` |
-| `/detections` | Detection Events | `GET/POST /detection-events` (manual/integration-ready metadata form only) |
-| `/settings` | Settings & System Status | `PATCH /riders/{id}`, token rotation, sign out, `/health`, `/integrations/status` |
+| `/detections` | Obstacle Detection & Alerts | On-device TF.js COCO-SSD live camera & photo analysis, `POST/GET /detection-events`, `GET /detection-events/nearby`, `GET /hazards/nearby`, `POST /voice/obstacle-alert` |
+| `/settings` | Settings | `PATCH /riders/{id}` (phone, home city, language sync, optional 4–6 digit PIN), sign out |
 
 ## 9. Authentication Behavior
 
-- Rider registration (`POST /api/v1/riders`) returns a one-time Bearer token (`access_token`).
-- The token is stored in browser **`sessionStorage`** (never `localStorage`, never logged, cleared on logout or tab close).
+- Rider registration (`POST /api/v1/riders`) returns a one-time Bearer token (`access_token`) managed silently behind the scenes — no raw tokens are shown in the UI.
+- Returning riders can set an optional 4–6 digit PIN during registration or in Settings and sign in from any device via `POST /api/v1/riders/login`.
+- Session credentials are stored in browser **`localStorage`** and cleared on sign out or on expired `401` responses (excluding failed login attempts).
 - The Axios interceptor attaches `Authorization: Bearer <token>` only to requests targeting `VITE_API_BASE_URL` (never to third-party domains).
-- On HTTP `401`, a clear session banner is shown without retry loops.
-- Existing pre-v0.3 riders with no credential can claim a token once on `/onboarding`; riders with a valid current token can rotate it in `/settings`.
-- There is no password login endpoint in backend v0.3, so this frontend does not invent one.
+- Safe riding speeds are recommended automatically from live conditions (`recommended_speed_kmh`), so manual riding-speed inputs are no longer shown on Onboarding, Route Planner, or Settings.
 
 ## 10. Location Permissions & Safety
 
@@ -165,8 +165,8 @@ See `../backend/docs/AWS_SETUP.md` for AWS configuration details.
 - Risk thresholds are first-version guidance estimates, not scientifically validated.
 - Public OSRM and Nominatim demo servers have rate limits (~1 req/s) and no uptime SLA.
 - Speech recognition (`SpeechRecognition`) depends on browser support; a text input fallback is always provided.
-- Browser `SpeechSynthesis` fallback is explicitly labelled and is not Amazon Polly.
-- The Detection Events page is a manual/integration-ready metadata form — this web app does not run camera inference or automatic accident detection.
+- Browser `SpeechSynthesis` fallback picks the best available `hi-IN`/`en-IN` voice and includes a safety timeout so controls never stay stuck on `"Stop"`. Real cached Polly MP3s (`provider: "cache"`) play directly; silent mock placeholder clips (`provider: "mock"`) fall back automatically to browser speech.
+- On-device detection uses TensorFlow.js COCO-SSD in the browser (no photos or video leave the device); low visibility can still hide obstacles from a camera, so nearby rider alerts are polled and spoken automatically.
 - Manual SOS (`POST /api/v1/alerts`) logs via `LogNotifier` by default unless `ALERT_NOTIFIER=sns` is configured on the backend.
 
 ## 14. Troubleshooting

@@ -31,16 +31,16 @@ Night delivery riders in North India face severe winter hazards: dense fog reduc
 
 ## Objectives & Key Features
 
-- **Five-Hazard Risk Scoring:** Computes `Ride Risk = max(fog, chill, ice, snow, air)` (0–100; green `0–34`, amber `35–69`, red `70–100`).
-- **Pan-India Coverage & Comparisons:** Search any city, town, or street across India via geocoding or GPS (plus 24 seeded cities and hill hubs), compare any two Indian locations side-by-side (`a_lat/a_lon` vs `b_lat/b_lon`), and view hourly forecasts & methodology.
-- **Risk-Aware Route Planning:** Uses OpenStreetMap road routes (via OSRM), splits routes into ~1 km segments, scores each segment at the rider's ETA with weather, elevation, slope, hill mode, and active rider hazard reports, and ranks alternatives by safety rules.
+- **Five-Hazard Risk Scoring & Safe Speed Guidance:** Computes `Ride Risk = max(fog, chill, ice, snow, air)` (0–100; green `0–34`, amber `35–69`, red `70–100`) and automatically suggests a safe maximum riding speed (`recommended_speed_kmh` & `speed_advice`) from live visibility, black ice, snowfall, severe wind chill, and terrain — no manual riding-speed selector required in the UI.
+- **Pan-India Coverage & Comparisons:** Search any city, town, or street across India via geocoding or GPS (plus 24 seeded cities and hill hubs), compare any two Indian locations side-by-side (`a_lat/a_lon` vs `b_lat/b_lon`; reports `"clear"` when `ride_risk == 0`), and view hourly forecasts with a collapsible methodology panel.
+- **Risk-Aware Route Planning:** Uses OpenStreetMap road routes (via OSRM), splits routes into ~1 km segments, scores each segment at the rider's ETA with weather, elevation, slope, hill mode, and active rider hazard reports, and ranks alternatives by safety rules. Snapping allows up to `MAX_WAYPOINT_SNAP_M=4000` m (with a `data_quality.notes` warning whenever a point snaps > 300 m). Includes live 60 s condition refresh, 15 s nearby hazard/obstacle polling, spoken guidance, and a safe-speed summary card.
 - **Night Shift Planner & Pan-India Logs:** Identifies the safest continuous working window and avoid windows between 6 PM and 8 AM, plus proof-of-conditions shift logs for any location in India (`lat`/`lon`/`location_name` or seeded `zone_id`).
 - **On-Device Obstacle Detection & Low-Visibility Alerts:** Live camera and photo analysis running locally in the browser using TensorFlow.js + COCO-SSD (no photos/video ever uploaded). Polls anonymous nearby obstacle detections and hazard reports every 15 seconds, surfaces a low-visibility caution banner below 500 m, and speaks Hindi/English alerts automatically even when fog hides obstacles from the camera.
 - **Road Hazard Reporting:** Tap and voice-assisted hazard reporting (with explicit rider confirmation/correction before saving) displayed on an interactive Leaflet map.
-- **Behind-the-Scenes Authentication & Strict Validation:** Rider access tokens (`nrt_...`, stored SHA-256 hashed in PostgreSQL) are managed transparently in `localStorage` without exposing tokens in the UI. Phone numbers are required and strictly validated/normalized to E.164 (`+91XXXXXXXXXX`) for riders and trusted contacts.
-- **Safety Sessions & Check-ins:** Explicit location consent and separate notification consent, periodic 60-minute "Are you safe?" check-ins surfaced globally, inactivity checks, pause/break/resume/end lifecycle, audit trail, and manual SOS alert history with resolve/cancel actions.
+- **Behind-the-Scenes Authentication, PIN Sign-In & Strict Validation:** Rider access tokens (`nrt_...`, stored SHA-256 hashed in PostgreSQL) are managed transparently in `localStorage` without exposing tokens in the UI. Riders can optionally set a 4–6 digit PIN (stored with salted `scrypt`) to sign in from any device via `POST /api/v1/riders/login` (**New Rider / Sign In** tabs on `/onboarding`). Expired `401` sessions clear cleanly without retry loops. Phone numbers are required and strictly validated/normalized to E.164 (`+91XXXXXXXXXX`) for riders and trusted contacts.
+- **Live Safety Sessions, Co-Pilot Voice & Check-ins:** Explicit location consent and separate notification consent, live GPS & auto-voice hazard/safe-speed/obstacle co-pilot during active sessions, periodic 60-minute "Are you safe?" check-ins surfaced globally, inactivity checks, pause (max 120 min) / break (max 60 min) / resume / end lifecycle, audit trail, and manual SOS alerts with live GPS streaming to `POST /api/v1/alerts/{id}/location`.
 - **Trusted Contacts & Notifications:** Up to 3 consented contacts storing phone numbers (and email when chosen) with masked destinations, verification tracking, and honest status distinction (`accepted` vs confirmed delivery).
-- **Voice Warnings & Audio:** Hindi (`hi`) and English (`en`) warnings, fixed safety phrases, and spoken obstacle alerts via Amazon Polly (offline MOCK mode by default) with automatic browser `SpeechSynthesis` fallback.
+- **Voice Warnings & Audio:** Hindi (`hi`) and English (`en`) warnings and spoken obstacle alerts via Amazon Polly (offline MOCK mode by default) with automatic browser `SpeechSynthesis` fallback (choosing best `hi-IN`/`en-IN` voices with safety timeouts). Cached mock audio is never mislabelled as real audio, while real cached Polly MP3s (`provider: "cache"`) play directly.
 
 ---
 
@@ -65,7 +65,7 @@ React + Vite + TypeScript (http://127.0.0.1:5173)
   │  On-device TF.js COCO-SSD (live camera / photo inference — metadata only sent)
   ▼
 FastAPI v0.3 API (http://127.0.0.1:8001/api/v1)
-  ├── Thin API routers (16 modules, 60 routes)
+  ├── Thin API routers (16 modules, 61 routes)
   ├── Services (risk engine, weather, routing, segmentation, ranking,
   │             shift planner, voice, safety check-ins, contacts, scheduler)
   ├── Repositories (SQLAlchemy ORM queries)
@@ -83,6 +83,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
   - *Voice & safety schema (`cb2e9c358eca`):* `rider_credentials`, `safety_sessions`, `safety_checkins`, `trusted_contacts`, `notification_events`, `detection_events`, `voice_warning_events`, `safety_audit_events`
   - *Trusted contact phone (`9c4d1e2f3a4b`):* adds `trusted_contacts.phone`
   - *Pan-India shift logs (`b7e3f1a2c9d0`):* makes `shift_logs.zone_id` nullable and adds `lat`, `lon`, `location_name`
+  - *Cross-device PIN sign-in (`c8f1a2b3d4e5`):* adds nullable `riders.pin_hash` (salted `scrypt`)
   - Plus `alembic_version`.
 
 ---
@@ -92,7 +93,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 ```text
 .
 ├── backend/
-│   ├── alembic/                 # Alembic env & migrations (f8a7cc9d30ac..b7e3f1a2c9d0)
+│   ├── alembic/                 # Alembic env & migrations (f8a7cc9d30ac..c8f1a2b3d4e5)
 │   ├── app/
 │   │   ├── api/                 # Dependencies & 16 FastAPI route modules
 │   │   ├── core/                # Config, errors, logging, rate limit, security, zones
@@ -107,7 +108,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 │   │   └── main.py              # FastAPI app factory & lifespan
 │   ├── docs/                    # AWS_SETUP.md & route example response JSON
 │   ├── scripts/                 # Test DB init SQL
-│   ├── tests/                   # 237 automated pytest tests
+│   ├── tests/                   # 243 automated pytest tests
 │   ├── Dockerfile
 │   ├── alembic.ini
 │   ├── pyproject.toml
@@ -127,6 +128,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 │   └── vite.config.ts
 ├── docker-compose.v03.yml       # Persistent PostgreSQL 16 service for v0.3 (port 5433)
 ├── docker-compose.yml           # Legacy PostgreSQL template (port 5432)
+├── render.yaml                  # Render blueprint (Docker API + Postgres free tier)
 └── README.md
 ```
 
@@ -258,7 +260,7 @@ Key defaults for local development:
 
 ## API Overview
 
-Base prefix: `/api/v1` (60 paths total; interactive docs at `/docs`):
+Base prefix: `/api/v1` (61 paths total; interactive docs at `/docs`):
 
 | Area | Endpoints | Auth |
 | --- | --- | --- |
@@ -268,9 +270,9 @@ Base prefix: `/api/v1` (60 paths total; interactive docs at `/docs`):
 | Shift Planner & Logs | `GET /shift/plan`, `POST /shift/logs` (`zone_id` or `lat`/`lon`/`location_name`), `GET /shift/logs/{id}`, `POST /shift/logs/{id}/end` | Public (legacy) |
 | Routing & Geocoding | `POST /route/alternatives`, `POST /route/generate`, `POST /route/risk`, `GET /route/geocode`, `GET /route/reverse-geocode` | Public |
 | Hazards | `POST /hazards`, `GET /hazards/nearby`, `GET /hazards/{id}` | Public |
-| Riders & Tokens | `POST /riders` (requires valid `phone`; returns one-time `access_token`), `GET/PATCH /riders/{id}`, `POST /riders/{id}/access-token`, legacy contact/alerts/shift-logs | Mixed (Bearer to rotate existing token) |
+| Riders & Tokens | `POST /riders` (requires valid `phone`; optional 4–6 digit `pin`; returns one-time `access_token`), `POST /riders/login` (phone + PIN sign-in, rate-limited), `GET/PATCH /riders/{id}`, `POST /riders/{id}/access-token`, legacy contact/alerts/shift-logs | Mixed (Bearer to rotate existing token) |
 | Manual Alerts | `POST /alerts`, `GET /alerts/{id}`, `POST /alerts/{id}/location`, `PATCH /alerts/{id}/status` | Public (legacy) |
-| Voice (v0.3) | `POST /voice/warnings`, `POST /voice/hazard-report/parse`, `POST /voice/hazard-report` (`POST /voice/obstacle-alert`, `GET /voice/phrases`, `GET /voice/audio/{id}.mp3` public) | Mixed |
+| Voice (v0.3) | `POST /voice/warnings`, `POST /voice/hazard-report/parse`, `POST /voice/hazard-report` (`POST /voice/obstacle-alert` IP rate-limited, `GET /voice/phrases`, `GET /voice/audio/{id}.mp3` public) | Mixed |
 | Safety Sessions (v0.3) | `POST /safety/sessions`, `GET /safety/sessions/active`, `GET /safety/sessions/{id}`, `/pause`, `/break`, `/resume`, `/end`, `/events`, `POST /safety/location-update`, `GET /safety/checkins/pending`, `POST /safety/checkins/{id}/confirm` | Bearer |
 | Trusted Contacts & Notifications (v0.3) | `GET/POST /trusted-contacts` (requires valid `phone`), `PATCH/DELETE /{id}`, `/refresh-verification`, `/resend-verification`, `/test`, `GET /notifications` | Bearer |
 | Detection Events (v0.3) | `POST /detection-events`, `GET /detection-events` (`GET /detection-events/nearby` public, anonymous) | Mixed |
@@ -297,7 +299,7 @@ See [backend/docs/AWS_SETUP.md](backend/docs/AWS_SETUP.md) for configuring real 
 
 ## Testing & Verification
 
-### Backend (`pytest` — 242 tests, offline / MOCK AWS)
+### Backend (`pytest` — 243 tests, offline / MOCK AWS)
 
 ```powershell
 cd backend
@@ -334,10 +336,19 @@ npm run build       # tsc -b && vite build
 
 ## Deployment Considerations
 
-- Build the backend container from `backend/Dockerfile` (e.g., Amazon ECS Express Mode; listens on port `8000`, health check `/api/v1/health`).
-- Use Amazon RDS PostgreSQL 16 (`alembic upgrade head`), S3 for audio storage (`AUDIO_STORAGE=s3`), and an IAM task role instead of static keys.
+### Option A: Single AWS Service (Amplify) + Render Blueprint (fastest hackathon demo)
+- Connect this repository to **Render** using the included [render.yaml](render.yaml) Blueprint to deploy both the FastAPI container (`backend/Dockerfile`, listens on dynamic `$PORT` defaulting to `8000`) and managed PostgreSQL (`night-rider-db`). On startup, `render.yaml` automatically runs `alembic upgrade head && python -m app.database.seed`.
+- Deploy `frontend/` on **AWS Amplify Hosting** with `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`.
+- Update `CORS_ORIGINS` on Render to include your Amplify `https://*.amplifyapp.com` URL.
+- Free Render services spin down after inactivity (~30–60 s cold start on first request).
+
+### Option B: Full AWS Stack (ECS + RDS + S3 + Amplify)
+- Build the backend container from `backend/Dockerfile` (e.g., Amazon ECS Fargate / Express Mode; listens on `${PORT:-8000}`, health check `/api/v1/health`).
+- Use Amazon RDS PostgreSQL 16 (`alembic upgrade head && python -m app.database.seed`), S3 for audio storage (`AUDIO_STORAGE=s3`), and an IAM task role instead of static keys.
 - Run either 1 task with `SAFETY__SCHEDULER=apscheduler` or multiple tasks with `SAFETY__SCHEDULER=external` + `INTERNAL_API_KEY` invoked by EventBridge Scheduler.
-- Host `frontend/dist` on static hosting (e.g., AWS Amplify Hosting) with `VITE_API_BASE_URL` pointing to the HTTPS API URL, and update backend `CORS_ORIGINS`.
+- Host `frontend/dist` on AWS Amplify Hosting with `VITE_API_BASE_URL` pointing to the HTTPS API URL, and update backend `CORS_ORIGINS`.
+
+> **Pre-production hardening note:** Legacy v0.2 rider/alert/hazard routes (`GET/PATCH /riders/{id}`, `PUT/DELETE /riders/{id}/trusted-contact`, `POST /alerts`, `POST /hazards`) remain unauthenticated for backward compatibility with existing tests. Require Bearer auth before exposing production rider data publicly.
 
 ---
 

@@ -79,7 +79,7 @@ SNS_TOPIC_ARN=arn:aws:sns:ap-south-1:<account-id>:night-rider-safety-alerts
 You can switch one service at a time instead: keep `AWS_MODE=mock` and set
 `POLLY_MODE=real` (voice only) or `SNS_MODE=real` (alerts only).
 
-Restart `uvicorn`, then open `GET http://127.0.0.1:8000/api/v1/integrations/status`.
+Restart `uvicorn`, then open `GET http://127.0.0.1:8001/api/v1/integrations/status` (or port `8000` when running inside Docker).
 It should say `polly: real (polly)` and `sns: real (sns)`. It never shows keys.
 
 ## 5. Test Polly
@@ -99,8 +99,13 @@ aws polly synthesize-speech --voice-id Kajal --engine neural --language-code hi-
   --output-format mp3 --text "क्या आप सुरक्षित हैं?" test.mp3 --profile night-rider --region ap-south-1
 ```
 
-**Important:** audio cached in MOCK mode is silent and cached by sentence. After switching to
-REAL, delete the folder `backend/var/audio/` once so real audio is generated.
+**Important:** audio cached in MOCK mode is silent and cached by sentence (the backend returns
+`provider: "mock"` for mock cache hits so the UI falls back to browser speech). After switching to
+REAL, delete the folder `backend/var/audio/` once so real Polly audio is generated and served with
+`provider: "polly"` / `"cache"`.
+
+> **India SMS note:** Sending real Amazon SNS SMS to `+91` numbers requires DLT registration in
+> India. Without DLT, use email notifications in real mode or keep `AWS_MODE=mock` for hackathon demos.
 
 ## 6. Test SNS (email)
 
@@ -126,8 +131,15 @@ subscriptions, so the API never claims `delivered` for email.
 
 Set `AWS_MODE=mock` (or remove the REAL lines) and restart. Nothing else changes.
 
-## 8. Later, when deploying (not done now)
+## 8. Deployment Options
 
+### Option A: Single AWS Service (Amplify) + Render Blueprint
+- Deploy the backend container and PostgreSQL database via the root `render.yaml` Blueprint
+  (keep `AWS_MODE=mock` for zero-cost hackathon demos, or add AWS env vars when ready).
+- Deploy `frontend/` on **AWS Amplify Hosting** with `VITE_API_BASE_URL` pointing to your Render URL
+  and add the Amplify domain to `CORS_ORIGINS`.
+
+### Option B: Full AWS Stack (ECS + RDS + S3)
 - ECS task role with the same policy as step 1, plus `s3:PutObject`/`s3:GetObject` on
   `arn:aws:s3:::<bucket>/voice/*` if `AUDIO_STORAGE=s3`. No keys in the container: leave
   `AWS_PROFILE` and all key variables unset and boto3 uses the task role.
@@ -137,4 +149,4 @@ Set `AWS_MODE=mock` (or remove the REAL lines) and restart. Nothing else changes
   EventBridge Scheduler rule (rate 1 minute) that calls
   `POST https://<api>/api/v1/internal/safety/sweep` with header `X-Internal-Key`
   (via an API destination or a tiny Lambda). The sweep is idempotent and multi-instance safe.
-- `alembic upgrade head` against RDS before starting the new version.
+- `alembic upgrade head && python -m app.database.seed` against RDS before starting the new version.
