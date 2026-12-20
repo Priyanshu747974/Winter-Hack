@@ -56,3 +56,15 @@ desktop.ini
 ARCHITECTURE.md
 VOICE_SAFETY_CHANGES.md
 backend/README.md
+
+# Example files without secrets
+!.env.prod.example
+
+# Terraform state and local values can hold account details
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+crash.log

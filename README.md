@@ -65,7 +65,7 @@ React + Vite + TypeScript (http://127.0.0.1:5173)
   │  On-device TF.js COCO-SSD (live camera / photo inference — metadata only sent)
   ▼
 FastAPI v0.3 API (http://127.0.0.1:8001/api/v1)
-  ├── Thin API routers (16 modules, 61 routes)
+  ├── Thin API routers (16 modules, 62 routes)
   ├── Services (risk engine, weather, routing, segmentation, ranking,
   │             shift planner, voice, safety check-ins, contacts, scheduler)
   ├── Repositories (SQLAlchemy ORM queries)
@@ -84,6 +84,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
   - *Trusted contact phone (`9c4d1e2f3a4b`):* adds `trusted_contacts.phone`
   - *Pan-India shift logs (`b7e3f1a2c9d0`):* makes `shift_logs.zone_id` nullable and adds `lat`, `lon`, `location_name`
   - *Cross-device PIN sign-in (`c8f1a2b3d4e5`):* adds nullable `riders.pin_hash` (salted `scrypt`)
+  - *One rider per phone number (`d2a4b6c8e0f1`):* unique `riders.phone`, `rider_credentials.last_used_at`; numbers removed from older duplicates are kept in `rider_phone_conflicts`
   - Plus `alembic_version`.
 
 ---
@@ -93,7 +94,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 ```text
 .
 ├── backend/
-│   ├── alembic/                 # Alembic env & migrations (f8a7cc9d30ac..c8f1a2b3d4e5)
+│   ├── alembic/                 # Alembic env & migrations (f8a7cc9d30ac..d2a4b6c8e0f1)
 │   ├── app/
 │   │   ├── api/                 # Dependencies & 16 FastAPI route modules
 │   │   ├── core/                # Config, errors, logging, rate limit, security, zones
@@ -108,12 +109,13 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 │   │   └── main.py              # FastAPI app factory & lifespan
 │   ├── docs/                    # AWS_SETUP.md & route example response JSON
 │   ├── scripts/                 # Test DB init SQL
-│   ├── tests/                   # 243 automated pytest tests
+│   ├── tests/                   # 283 automated pytest tests
 │   ├── Dockerfile
 │   ├── alembic.ini
 │   ├── pyproject.toml
 │   ├── requirements.txt
-│   └── .env.example
+│   ├── .env.example             # Local settings
+│   └── .env.prod.example        # Production settings, explained
 ├── docker/
 │   └── v03/
 │       ├── .env.example         # Template for PostgreSQL v0.3 credentials
@@ -121,11 +123,16 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 ├── frontend/
 │   ├── public/                  # Favicon and static assets
 │   ├── src/                     # React + TypeScript source code
+│   ├── tests/                   # Route guidance tests
 │   ├── .env.example             # VITE_API_BASE_URL template
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── tsconfig*.json
 │   └── vite.config.ts
+├── infra/                       # Terraform for AWS
+├── scripts/                     # Release and live-check scripts (PowerShell)
+├── .github/workflows/ci.yml     # Tests on every push and pull request
+├── amplify.yml, customHttp.yml  # Website build and security headers
 ├── docker-compose.v03.yml       # Persistent PostgreSQL 16 service for v0.3 (port 5433)
 ├── docker-compose.yml           # Legacy PostgreSQL template (port 5432)
 ├── render.yaml                  # Render blueprint (Docker API + Postgres free tier)
@@ -137,7 +144,7 @@ PostgreSQL 16 (docker-compose.v03.yml, port 5433 -> 5432, volume pgdata_v03)
 ## Prerequisites
 
 - **Python 3.12** (if you also have another Python version on PATH, invoke `py -3.12` or `python3.12`)
-- **Node.js 20+** and **npm**
+- **Node.js 20+** and **npm** (Node.js 24 for `npm test`)
 - **Docker Desktop** (or a local PostgreSQL 16 server)
 - Internet access for live Open-Meteo weather/air/elevation, OSRM routing, Nominatim geocoding, and OpenStreetMap tiles (automated backend tests work completely offline)
 
@@ -260,23 +267,27 @@ Key defaults for local development:
 
 ## API Overview
 
-Base prefix: `/api/v1` (61 paths total; interactive docs at `/docs`):
+Base prefix: `/api/v1` (62 paths total; interactive docs at `/docs`):
 
 | Area | Endpoints | Auth |
 | --- | --- | --- |
 | Health & Zones | `GET /health`, `GET /integrations/status`, `GET /zones`, `GET /zones/{zone_id}` | Public |
 | Weather | `GET /weather/current`, `GET /weather/hourly` (accepts `zone` or `lat`/`lon`) | Public |
 | Risk | `GET /risk/current`, `GET /risk/hourly`, `GET /risk/explain`, `GET /risk/compare` (`zones` or `a_lat/a_lon`/`b_lat/b_lon`), `GET /risk/methodology` | Public |
-| Shift Planner & Logs | `GET /shift/plan`, `POST /shift/logs` (`zone_id` or `lat`/`lon`/`location_name`), `GET /shift/logs/{id}`, `POST /shift/logs/{id}/end` | Public (legacy) |
+| Shift Planner & Logs | `GET /shift/plan`, `POST /shift/logs` (`zone_id` or `lat`/`lon`/`location_name`), `GET /shift/logs/{id}`, `POST /shift/logs/{id}/end` | Plan public, logs Bearer (own) |
 | Routing & Geocoding | `POST /route/alternatives`, `POST /route/generate`, `POST /route/risk`, `GET /route/geocode`, `GET /route/reverse-geocode` | Public |
-| Hazards | `POST /hazards`, `GET /hazards/nearby`, `GET /hazards/{id}` | Public |
-| Riders & Tokens | `POST /riders` (requires valid `phone`; optional 4–6 digit `pin`; returns one-time `access_token`), `POST /riders/login` (phone + PIN sign-in, rate-limited), `GET/PATCH /riders/{id}`, `POST /riders/{id}/access-token`, legacy contact/alerts/shift-logs | Mixed (Bearer to rotate existing token) |
-| Manual Alerts | `POST /alerts`, `GET /alerts/{id}`, `POST /alerts/{id}/location`, `PATCH /alerts/{id}/status` | Public (legacy) |
+| Hazards | `POST /hazards`, `GET /hazards/nearby`, `GET /hazards/{id}` | Reading public, reporting Bearer |
+| Riders & Tokens | `POST /riders` (requires valid `phone`; optional 4–6 digit `pin`; returns one-time `access_token`), `POST /riders/login` (phone + PIN sign-in, rate-limited), `POST /riders/logout`, `GET/PATCH /riders/{id}`, `POST /riders/{id}/access-token`, legacy contact/alerts/shift-logs | Bearer (own profile only); sign-up and sign-in public |
+| Manual Alerts | `POST /alerts`, `GET /alerts/{id}`, `POST /alerts/{id}/location`, `PATCH /alerts/{id}/status` | Bearer (own) |
 | Voice (v0.3) | `POST /voice/warnings`, `POST /voice/hazard-report/parse`, `POST /voice/hazard-report` (`POST /voice/obstacle-alert` IP rate-limited, `GET /voice/phrases`, `GET /voice/audio/{id}.mp3` public) | Mixed |
 | Safety Sessions (v0.3) | `POST /safety/sessions`, `GET /safety/sessions/active`, `GET /safety/sessions/{id}`, `/pause`, `/break`, `/resume`, `/end`, `/events`, `POST /safety/location-update`, `GET /safety/checkins/pending`, `POST /safety/checkins/{id}/confirm` | Bearer |
 | Trusted Contacts & Notifications (v0.3) | `GET/POST /trusted-contacts` (requires valid `phone`), `PATCH/DELETE /{id}`, `/refresh-verification`, `/resend-verification`, `/test`, `GET /notifications` | Bearer |
 | Detection Events (v0.3) | `POST /detection-events`, `GET /detection-events` (`GET /detection-events/nearby` public, anonymous) | Mixed |
 | Internal Hooks | `POST /internal/safety/sweep`, `POST /internal/maintenance/cleanup` | `X-Internal-Key` (returns `404` if unset) |
+
+**Riding speed:** `riding_speed_kmh` adds wind chill to the risk score. `/risk/current`, `/risk/hourly`, `/shift/plan` and `/route/alternatives` all use 30 km/h when it is left out (`RISK__CHILL__RIDING_SPEED_KMH`). The website sends the rider's own value to all four.
+
+**Another rider's data** answers `404`, the same as data that does not exist.
 
 *Note: GeoJSON geometries returned by `/route/alternatives` and `/route/generate` use `[lon, lat]` order; all other coordinate objects use `{ lat, lon }`.*
 
@@ -299,7 +310,7 @@ See [backend/docs/AWS_SETUP.md](backend/docs/AWS_SETUP.md) for configuring real 
 
 ## Testing & Verification
 
-### Backend (`pytest` — 243 tests, offline / MOCK AWS)
+### Backend (`pytest` — 283 tests, offline / MOCK AWS)
 
 ```powershell
 cd backend
@@ -313,8 +324,9 @@ All tests enforce `APP_ENV=test` and `AWS_MODE=mock` — real AWS calls are refu
 
 ```bash
 cd frontend
-npm run typecheck   # tsc --noEmit
+npm run typecheck   # tsc -b
 npm run lint        # eslint .
+npm test            # route guidance tests (Node 24)
 npm run build       # tsc -b && vite build
 ```
 
@@ -336,19 +348,22 @@ npm run build       # tsc -b && vite build
 
 ## Deployment Considerations
 
-### Option A: Single AWS Service (Amplify) + Render Blueprint (fastest hackathon demo)
-- Connect this repository to **Render** using the included [render.yaml](render.yaml) Blueprint to deploy both the FastAPI container (`backend/Dockerfile`, listens on dynamic `$PORT` defaulting to `8000`) and managed PostgreSQL (`night-rider-db`). On startup, `render.yaml` automatically runs `alembic upgrade head && python -m app.database.seed`.
-- Deploy `frontend/` on **AWS Amplify Hosting** with `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`.
-- Update `CORS_ORIGINS` on Render to include your Amplify `https://*.amplifyapp.com` URL.
-- Free Render services spin down after inactivity (~30–60 s cold start on first request).
+### Option A: Demo with simulated voice and alerts (Render + Amplify)
+- Connect this repository to **Render** using [render.yaml](render.yaml). It deploys the API container and a free PostgreSQL database and runs the migrations.
+- Deploy `frontend/` on **AWS Amplify Hosting** with `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`, and add the Amplify address to `CORS_ORIGINS` on Render.
+- Free Render services sleep when idle (about 30 to 60 s for the first request). No real alert emails are sent.
 
-### Option B: Full AWS Stack (ECS + RDS + S3 + Amplify)
-- Build the backend container from `backend/Dockerfile` (e.g., Amazon ECS Fargate / Express Mode; listens on `${PORT:-8000}`, health check `/api/v1/health`).
-- Use Amazon RDS PostgreSQL 16 (`alembic upgrade head && python -m app.database.seed`), S3 for audio storage (`AUDIO_STORAGE=s3`), and an IAM task role instead of static keys.
-- Run either 1 task with `SAFETY__SCHEDULER=apscheduler` or multiple tasks with `SAFETY__SCHEDULER=external` + `INTERNAL_API_KEY` invoked by EventBridge Scheduler.
-- Host `frontend/dist` on AWS Amplify Hosting with `VITE_API_BASE_URL` pointing to the HTTPS API URL, and update backend `CORS_ORIGINS`.
+### Option B: Production on AWS
+Terraform in [infra/](infra) creates Amplify, API Gateway, one ECS Fargate task, RDS PostgreSQL 16, S3, SNS, secrets, alarms and a budget, for about 28 USD a month before tax.
 
-> **Pre-production hardening note:** Legacy v0.2 rider/alert/hazard routes (`GET/PATCH /riders/{id}`, `PUT/DELETE /riders/{id}/trusted-contact`, `POST /alerts`, `POST /hazards`) remain unauthenticated for backward compatibility with existing tests. Require Bearer auth before exposing production rider data publicly.
+```powershell
+cd infra; terraform init; terraform apply -var backend_running=false; cd ..
+.\scripts\deploy_backend.ps1
+.\scripts\deploy_frontend.ps1
+.\scripts\verify_live.ps1
+```
+
+The full guide, with permissions, monitoring, costs, limits and troubleshooting, is in [backend/docs/AWS_SETUP.md](backend/docs/AWS_SETUP.md#9-production-on-aws).
 
 ---
 
