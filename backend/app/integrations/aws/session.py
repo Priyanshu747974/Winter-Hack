@@ -49,11 +49,17 @@ def client_config(settings: Settings) -> Any:
         read_timeout=settings.aws_read_timeout_s,
         retries={"max_attempts": settings.aws_max_attempts, "mode": "standard"},
         user_agent_extra="night-rider",
+        s3={"addressing_style": "virtual"},
     )
 
 
 def make_client(settings: Settings, service: str) -> Any:
-    client = make_session(settings).client(service, config=client_config(settings))
+    extra: dict[str, Any] = {}
+    if service == "s3":
+        # Signed links must use the regional address: the global one refuses them while a new
+        # bucket is still unknown outside its own region.
+        extra["endpoint_url"] = f"https://s3.{settings.aws_region}.amazonaws.com"
+    client = make_session(settings).client(service, config=client_config(settings), **extra)
     logger.info("AWS %s client ready (region %s, REAL mode)", service, settings.aws_region)
     return client
 

@@ -66,7 +66,7 @@ def test_no_response_reminds_then_escalates_once(client, use_settings, sns):
     notes = client.get(f"{API}/notifications", headers=h).json()
     assert len(notes) == 1 and notes[0]["status"] == "accepted" and notes[0]["delivery_confirmed"] is False
     assert notes[0]["provider"] == "mock" and notes[0]["destination_masked"] == "f***@example.com"
-    alerts = client.get(f"{API}/riders/{rider_id}/alerts").json()
+    alerts = client.get(f"{API}/riders/{rider_id}/alerts", headers=h).json()
     assert alerts[0]["trigger"] == "missed_checkin" and alerts[0]["status"] == "notified"
 
 

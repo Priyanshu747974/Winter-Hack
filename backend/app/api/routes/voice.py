@@ -13,13 +13,14 @@ from app.api.deps import (
     RiskServiceDep,
     SettingsDep,
     VoiceDep,
+    client_ip,
     get_rate_limiter,
     rate_limit,
 )
 from app.core.errors import NotFoundError, ValidationFailedError
 from app.integrations.aws.audio_storage import LocalAudioStore, valid_audio_id
 from app.repositories import safety_repo
-from app.schemas.hazard import HazardCreate, HazardOut, ReportSource
+from app.schemas.hazard import HazardCreate, OwnHazardOut, ReportSource
 from app.schemas.voice import (
     CategoryCandidate,
     HazardParseOut,
@@ -182,8 +183,8 @@ def submit_voice_hazard(
     suggested = speech_service.classify(body.transcript).category
     hazard = hazard_service.create_report(
         db,
+        rider,
         HazardCreate(
-            rider_id=rider.id,
             type=body.category,
             severity=body.severity,
             lat=body.lat,
@@ -195,7 +196,7 @@ def submit_voice_hazard(
     )
     language = rider.language or "hi"
     return VoiceHazardOut(
-        hazard=HazardOut.model_validate(hazard),
+        hazard=OwnHazardOut.model_validate(hazard),
         corrected=body.category.value != suggested,
         suggested_category=suggested,
         confirmation=voice.phrase("hazard_saved", language),
@@ -214,9 +215,8 @@ def obstacle_alert(
     voice: VoiceDep,
 ) -> SpokenText:
     """Returns spoken audio (Amazon Polly when enabled, otherwise browser speech fallback)."""
-    client = request.client.host if request.client else "unknown"
     get_rate_limiter(request).check(
-        f"obstacle_alert:{client}", settings.rate_limits.voice_per_min, 60.0
+        f"obstacle_alert:{client_ip(request, settings)}", settings.rate_limits.obstacle_per_ip_per_min, 60.0
     )
     text = obstacle_alert_text(
         body.category, body.distance_m, body.language.value, low_visibility=body.low_visibility

@@ -18,7 +18,11 @@ router = APIRouter(prefix="/trusted-contacts", tags=["trusted contacts (v0.3)"])
 
 
 @router.post(
-    "", response_model=ContactOut, status_code=status.HTTP_201_CREATED, summary="Register a trusted contact"
+    "",
+    response_model=ContactOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Register a trusted contact",
+    dependencies=[rate_limit("contact_add_per_hour", 3600)],
 )
 def create_contact(
     body: ContactCreate, rider: CurrentRiderDep, db: DbDep, settings: SettingsDep, sns: SnsDep
@@ -57,6 +61,7 @@ def refresh_verification(contact_id: uuid.UUID, rider: CurrentRiderDep, db: DbDe
     "/{contact_id}/resend-verification",
     response_model=ContactOut,
     summary="Send the confirmation email again",
+    dependencies=[rate_limit("contact_add_per_hour", 3600)],
 )
 def resend_verification(contact_id: uuid.UUID, rider: CurrentRiderDep, db: DbDep, sns: SnsDep) -> ContactOut:
     return contact_service.to_out(contact_service.resend_verification(db, rider, contact_id, sns))

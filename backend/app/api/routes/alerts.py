@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from app.api.deps import DbDep, NotifierDep
+from app.api.deps import CurrentRiderDep, DbDep, NotifierDep, rate_limit
 from app.models import SafetyAlert
 from app.schemas.alert import (
     AlertCreate,
@@ -29,17 +29,18 @@ def alert_to_out(a: SafetyAlert) -> AlertOut:
     response_model=AlertOut,
     status_code=status.HTTP_201_CREATED,
     summary="Raise a stuck-or-hurt alert",
+    dependencies=[rate_limit("alert_per_hour", 3600)],
 )
-def create_alert(body: AlertCreate, db: DbDep, notifier: NotifierDep) -> AlertOut:
-    """Stores the alert with the rider's last known location. If the rider has a
-    trusted contact, the notifier is called (for now it only logs; SNS comes later)
-    and the status becomes `notified`; otherwise it stays `pending`."""
-    return alert_to_out(alert_service.create_alert(db, body, notifier))
+def create_alert(body: AlertCreate, rider: CurrentRiderDep, db: DbDep, notifier: NotifierDep) -> AlertOut:
+    """Stores the alert with the signed-in rider's last known location and calls the
+    notifier. `notified` means a message was handed over for at least one verified,
+    consented contact (not that it was read); otherwise the alert stays `pending`."""
+    return alert_to_out(alert_service.create_alert(db, rider, body, notifier))
 
 
 @router.get("/{alert_id}", response_model=AlertOut, summary="Get an alert")
-def get_alert(alert_id: uuid.UUID, db: DbDep) -> AlertOut:
-    return alert_to_out(alert_service.get_alert(db, alert_id))
+def get_alert(alert_id: uuid.UUID, rider: CurrentRiderDep, db: DbDep) -> AlertOut:
+    return alert_to_out(alert_service.get_owned(db, rider, alert_id))
 
 
 @router.post(
@@ -47,12 +48,16 @@ def get_alert(alert_id: uuid.UUID, db: DbDep) -> AlertOut:
     response_model=AlertOut,
     summary="Update last known location",
 )
-def update_alert_location(alert_id: uuid.UUID, body: AlertLocationUpdate, db: DbDep) -> AlertOut:
-    return alert_to_out(alert_service.update_location(db, alert_id, body))
+def update_alert_location(
+    alert_id: uuid.UUID, body: AlertLocationUpdate, rider: CurrentRiderDep, db: DbDep
+) -> AlertOut:
+    return alert_to_out(alert_service.update_location(db, rider, alert_id, body))
 
 
 @router.patch("/{alert_id}/status", response_model=AlertOut, summary="Change alert status")
-def update_alert_status(alert_id: uuid.UUID, body: AlertStatusUpdate, db: DbDep) -> AlertOut:
+def update_alert_status(
+    alert_id: uuid.UUID, body: AlertStatusUpdate, rider: CurrentRiderDep, db: DbDep
+) -> AlertOut:
     """Allowed: pending -> notified/resolved/cancelled; notified -> acknowledged/resolved/cancelled;
     acknowledged -> resolved."""
-    return alert_to_out(alert_service.change_status(db, alert_id, body.status))
+    return alert_to_out(alert_service.change_status(db, rider, alert_id, body.status))

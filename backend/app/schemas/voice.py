@@ -6,7 +6,7 @@ from enum import StrEnum
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.common import RiskLevel
-from app.schemas.hazard import HazardOut, HazardType
+from app.schemas.hazard import HazardType, OwnHazardOut
 
 
 class Language(StrEnum):
@@ -113,7 +113,7 @@ class VoiceHazardSubmit(TranscriptIn):
 
 
 class VoiceHazardOut(BaseModel):
-    hazard: HazardOut
+    hazard: OwnHazardOut
     corrected: bool = Field(..., description="True if the rider changed the suggested category")
     suggested_category: HazardType
     confirmation: SpokenText

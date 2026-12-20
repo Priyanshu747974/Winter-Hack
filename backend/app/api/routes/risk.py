@@ -67,7 +67,8 @@ async def current_risk(
 ) -> CurrentRiskOut:
     loc = resolve_location(zone, lat, lon, hill_mode)
     a = await svc.current(loc, riding_speed_kmh)
-    persist(db, loc, [a])
+    if svc.is_baseline(hill_mode, riding_speed_kmh):
+        persist(db, loc, [a])
     return CurrentRiskOut(location=loc.to_schema(), risk=assessment_to_schema(a))
 
 
@@ -84,7 +85,8 @@ async def hourly_risk(
 ) -> HourlyRiskOut:
     loc = resolve_location(zone, lat, lon, hill_mode)
     items = await svc.hourly(loc, current_hour(svc.tz), hours, riding_speed_kmh)
-    persist(db, loc, items)
+    if svc.is_baseline(hill_mode, riding_speed_kmh):
+        persist(db, loc, items)
     return HourlyRiskOut(location=loc.to_schema(), hours=[assessment_to_schema(a) for a in items])
 
 
@@ -217,7 +219,8 @@ async def compare_risk(
     entries: list[CompareEntry] = []
     for loc in locations:
         a = await svc.current(loc, riding_speed_kmh)
-        persist(db, loc, [a])
+        if svc.is_baseline(None, riding_speed_kmh):
+            persist(db, loc, [a])
         entries.append(CompareEntry(location=loc.to_schema(), risk=assessment_to_schema(a)))
     ordered = sorted(entries, key=lambda e: e.risk.ride_risk)
     safer = None

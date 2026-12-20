@@ -118,6 +118,10 @@ def test_shift_plan_bad_date(client):
 
 
 # ------------------------------ riders ------------------------------------- #
+def _auth(rider: dict) -> dict[str, str]:
+    return {"Authorization": f"Bearer {rider['access_token']}"}
+
+
 def _rider(client, **extra) -> dict:
     payload = {"display_name": "Ravi", "phone": "+919876543210", "home_zone_id": "noida"} | extra
     r = client.post(f"{API}/riders", json=payload)
@@ -146,26 +150,28 @@ def test_rider_crud_and_trusted_contact(client):
     rider = _rider(client)
     assert rider["home_zone_id"] == "noida-sec-62" and rider["trusted_contact"] is None
     assert rider["phone"] == "+919876543210"
-    rid = rider["id"]
-    r = client.put(f"{API}/riders/{rid}/trusted-contact", json={"name": "Asha", "phone": "+91 98765 43210"})
+    rid, h = rider["id"], _auth(rider)
+    r = client.put(
+        f"{API}/riders/{rid}/trusted-contact",
+        json={"name": "Asha", "phone": "+91 98765 43210"},
+        headers=h,
+    )
     assert r.status_code == 200 and r.json()["trusted_contact"]["name"] == "Asha"
     assert r.json()["trusted_contact"]["phone"] == "+919876543210"
-    r = client.patch(f"{API}/riders/{rid}", json={"riding_speed_kmh": 25})
+    r = client.patch(f"{API}/riders/{rid}", json={"riding_speed_kmh": 25}, headers=h)
     assert r.json()["riding_speed_kmh"] == 25
-    assert client.get(f"{API}/riders/{uuid.uuid4()}").status_code == 404
+    assert client.get(f"{API}/riders/{uuid.uuid4()}", headers=h).status_code == 404
     assert client.post(f"{API}/riders", json={"display_name": ""}).status_code == 422
     # Phone is required and strictly validated
     assert client.post(f"{API}/riders", json={"display_name": "Ravi"}).status_code == 422
     assert (
-        client.post(
-            f"{API}/riders", json={"display_name": "Ravi", "phone": "999999999999999999"}
-        ).status_code
+        client.post(f"{API}/riders", json={"display_name": "Ravi", "phone": "999999999999999999"}).status_code
         == 422
     )
     assert client.post(f"{API}/riders", json={"display_name": "Ravi", "phone": "       "}).status_code == 422
     # 10-digit Indian mobile normalizes to E.164
-    norm = client.post(f"{API}/riders", json={"display_name": "Ravi", "phone": "9876543210"})
-    assert norm.status_code == 201 and norm.json()["phone"] == "+919876543210"
+    norm = client.post(f"{API}/riders", json={"display_name": "Ravi", "phone": "9876543219"})
+    assert norm.status_code == 201 and norm.json()["phone"] == "+919876543219"
 
 
 # ------------------------------ hazards ------------------------------------ #
@@ -182,6 +188,7 @@ def test_hazard_report_and_nearby(client):
             "note": "aage truck khada hai",
             "source": "voice",
         },
+        headers=_auth(rider),
     )
     assert r.status_code == 201
     hid = r.json()["id"]
@@ -190,14 +197,15 @@ def test_hazard_report_and_nearby(client):
     far = client.get(f"{API}/hazards/nearby", params={"lat": 31.1, "lon": 77.17}).json()
     assert hid not in [h["id"] for h in far["hazards"]]
     assert client.get(f"{API}/hazards/{hid}").status_code == 200
-    bad = client.post(f"{API}/hazards", json={"type": "dragon", "lat": 1, "lon": 1})
+    bad = client.post(f"{API}/hazards", json={"type": "dragon", "lat": 1, "lon": 1}, headers=_auth(rider))
     assert bad.status_code == 422
 
 
 # ------------------------------ route -------------------------------------- #
 def test_route_risk_hill_mode_with_closure(client):
     # closure report roughly in the middle of Shimla Mall Road -> Kufri
-    client.post(f"{API}/hazards", json={"type": "closure", "severity": 3, "lat": 31.1014, "lon": 77.2202})
+    closure = {"type": "closure", "severity": 3, "lat": 31.1014, "lon": 77.2202}
+    assert client.post(f"{API}/hazards", json=closure, headers=_auth(_rider(client))).status_code == 201
     r = client.post(
         f"{API}/route/risk",
         json={
@@ -251,8 +259,11 @@ def test_alert_flow_with_contact(client):
     rider = _rider(
         client, trusted_contact={"name": "Asha", "phone": "+919876543211", "email": "asha@example.com"}
     )
+    h = _auth(rider)
     r = client.post(
-        f"{API}/alerts", json={"rider_id": rider["id"], "lat": 28.5, "lon": 77.4, "trigger": "stillness"}
+        f"{API}/alerts",
+        json={"rider_id": rider["id"], "lat": 28.5, "lon": 77.4, "trigger": "stillness"},
+        headers=h,
     )
     assert r.status_code == 201
     alert = r.json()
@@ -260,47 +271,50 @@ def test_alert_flow_with_contact(client):
     assert alert["maps_url"].startswith("https://maps.google.com/?q=28.5")
 
     aid = alert["id"]
-    r = client.post(f"{API}/alerts/{aid}/location", json={"lat": 28.51, "lon": 77.41})
+    r = client.post(f"{API}/alerts/{aid}/location", json={"lat": 28.51, "lon": 77.41}, headers=h)
     assert r.json()["last_lat"] == 28.51
-    assert client.patch(f"{API}/alerts/{aid}/status", json={"status": "acknowledged"}).status_code == 200
-    r = client.patch(f"{API}/alerts/{aid}/status", json={"status": "resolved"})
+    r = client.patch(f"{API}/alerts/{aid}/status", json={"status": "acknowledged"}, headers=h)
+    assert r.status_code == 200
+    r = client.patch(f"{API}/alerts/{aid}/status", json={"status": "resolved"}, headers=h)
     assert r.json()["resolved_at"] is not None
     # resolved is final
-    assert client.patch(f"{API}/alerts/{aid}/status", json={"status": "notified"}).status_code == 409
-    assert client.post(f"{API}/alerts/{aid}/location", json={"lat": 1, "lon": 1}).status_code == 409
-    assert len(client.get(f"{API}/riders/{rider['id']}/alerts").json()) == 1
+    r = client.patch(f"{API}/alerts/{aid}/status", json={"status": "notified"}, headers=h)
+    assert r.status_code == 409
+    r = client.post(f"{API}/alerts/{aid}/location", json={"lat": 1, "lon": 1}, headers=h)
+    assert r.status_code == 409
+    assert len(client.get(f"{API}/riders/{rider['id']}/alerts", headers=h).json()) == 1
 
 
 def test_alert_without_contact_stays_pending(client):
     rider = _rider(client)
-    r = client.post(f"{API}/alerts", json={"rider_id": rider["id"], "lat": 31.1, "lon": 77.17})
+    r = client.post(f"{API}/alerts", json={"lat": 31.1, "lon": 77.17}, headers=_auth(rider))
     assert r.json()["status"] == "pending"
-    assert (
-        client.post(f"{API}/alerts", json={"rider_id": str(uuid.uuid4()), "lat": 1, "lon": 1}).status_code
-        == 404
-    )
+    someone_else = {"rider_id": str(uuid.uuid4()), "lat": 1, "lon": 1}
+    assert client.post(f"{API}/alerts", json=someone_else, headers=_auth(rider)).status_code == 404
 
 
 # ------------------------------ shift logs --------------------------------- #
 def test_shift_log_proof_of_conditions(client):
     rider = _rider(client)
+    h = _auth(rider)
     client.get(f"{API}/shift/plan", params={"zone": "noida"})  # stores risk_grid rows
     plan_start = client.get(f"{API}/shift/plan", params={"zone": "noida"}).json()["hours"][0]["valid_hour"]
     start = datetime.fromisoformat(plan_start)
     r = client.post(
         f"{API}/shift/logs",
         json={"rider_id": rider["id"], "zone_id": "noida", "started_at": start.isoformat()},
+        headers=h,
     )
     assert r.status_code == 201
     lid = r.json()["id"]
     end = (start + timedelta(hours=12)).isoformat()
-    r = client.post(f"{API}/shift/logs/{lid}/end", json={"ended_at": end})
+    r = client.post(f"{API}/shift/logs/{lid}/end", json={"ended_at": end}, headers=h)
     assert r.status_code == 200, r.text
     log = r.json()
     assert log["worst_level"] == "red"
     assert log["conditions"]["min_visibility_m"] == 80
-    assert client.post(f"{API}/shift/logs/{lid}/end", json={}).status_code == 422
-    assert len(client.get(f"{API}/riders/{rider['id']}/shift-logs").json()) == 1
+    assert client.post(f"{API}/shift/logs/{lid}/end", json={}, headers=h).status_code == 422
+    assert len(client.get(f"{API}/riders/{rider['id']}/shift-logs", headers=h).json()) == 1
 
 
 # ------------------------------ upstream failure --------------------------- #

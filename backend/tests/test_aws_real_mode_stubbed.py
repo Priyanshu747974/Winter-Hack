@@ -14,7 +14,7 @@ from botocore.stub import ANY, Stubber
 from app.core.config import get_settings
 from app.integrations.aws.audio_storage import S3AudioStore, make_audio_store
 from app.integrations.aws.polly import BotoPolly, MockPolly, SpeechSynthesisError, make_polly
-from app.integrations.aws.session import AwsConfigurationError
+from app.integrations.aws.session import AwsConfigurationError, make_client
 from app.integrations.aws.sns import BotoSns, MockSns, make_sns
 
 TOPIC = "arn:aws:sns:ap-south-1:123456789012:night-rider-safety-alerts"
@@ -131,6 +131,15 @@ def test_s3_audio_store():
         store.put("a" * 32, b"mp3", "audio/mpeg")
         stub.assert_no_pending_responses()
     assert "X-Amz-Signature" in store.url("a" * 32)  # presigned locally, no network
+
+
+def test_s3_links_use_the_regional_address(monkeypatch):
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    s3 = make_client(get_settings().model_copy(update={"aws_profile": None}), "s3")
+    url = S3AudioStore(s3, "bucket-name", "voice/", 600).url("a" * 32)  # signed locally, no network
+    assert url.startswith(f"https://bucket-name.s3.ap-south-1.amazonaws.com/voice/{'a' * 32}.mp3?")
+    assert "X-Amz-Algorithm=AWS4-HMAC-SHA256" in url
 
 
 def test_default_is_mock_and_real_is_refused_in_tests():

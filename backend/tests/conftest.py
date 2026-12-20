@@ -135,12 +135,13 @@ V03_TABLES = (
     "safety_checkins",
     "safety_sessions",
     "trusted_contacts",
+    "riders",  # also empties credentials, hazard reports, shift logs and alerts
 )
 
 
 @pytest.fixture(autouse=True)
 def _clean_safety_tables(request):
-    """The safety sweep is global, so each test starts with empty v0.3 tables."""
+    """The safety sweep is global and phone numbers are unique, so each test starts empty."""
     if "client" not in request.fixturenames:
         yield
         return

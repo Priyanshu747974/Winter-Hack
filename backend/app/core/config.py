@@ -112,18 +112,30 @@ class NotificationSettings(BaseModel):
     max_attempts: int = 3
     retry_backoff_s: int = 60  # doubled after each failed attempt
     sms_enabled: bool = False  # SMS to Indian numbers needs DLT registration; email is the default
+    # Set only after the sender ID and templates are registered; production refuses SMS without it.
+    sms_dlt_registered: bool = False
     mock_auto_confirm: bool = True  # MOCK mode: new email contacts count as confirmed at once
     send_all_clear: bool = True  # tell contacts when the rider confirms after an escalation
 
 
 class RateLimits(BaseModel):
-    """Requests per minute per rider (in-process; per app instance)."""
+    """Limits kept in this process, so they apply per app instance (see core/rate_limit.py)."""
 
     location_per_min: int = 30
     voice_per_min: int = 20
     detection_per_min: int = 60
     contact_test_per_hour: int = 5
+    contact_add_per_hour: int = 10  # each one makes AWS send a confirmation email
+    hazard_per_min: int = 20
+    alert_per_hour: int = 30
+    # Without sign-in: per address. Mobile networks put many riders behind one address.
     token_claim_per_hour: int = 10
+    signup_per_ip_per_hour: int = 60
+    login_per_ip_per_hour: int = 120
+    obstacle_per_ip_per_min: int = 60
+    # Sign-in attempts for one phone number, whatever address they come from.
+    login_per_phone_per_hour: int = 10
+    login_per_phone_per_day: int = 30
 
 
 class Settings(BaseSettings):
@@ -135,9 +147,10 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Night Rider API"
-    app_env: str = "local"  # local | test | prod
+    app_env: str = "local"  # local | test | staging | prod (prod checks core/production.py at start)
     version: str = "0.3.0"
     log_level: str = "INFO"
+    log_format: str = "text"  # text | json (one object per line, for CloudWatch)
 
     # Required: no default, so the app refuses to start without it.
     database_url: str
@@ -227,6 +240,14 @@ class Settings(BaseSettings):
 
     # POST /alerts (manual SOS): "log" (v0.2 behaviour) or "sns" (send to consented contacts).
     alert_notifier: str = "log"
+    # Name of the header in which a trusted proxy puts the caller's address. The proxy must
+    # overwrite it on every request; leave unset when the app is reached directly.
+    client_ip_header: str | None = None
+    # A rider token nobody used for this many days stops working (0 = never).
+    token_idle_days: int = 30
+    # Riders created before v0.3 have no token and may claim one with their rider id.
+    # Keep this off on any deployment that started with v0.3 or later.
+    legacy_token_claim: bool = True
     # Protects POST /internal/*. Unset = internal endpoints are disabled.
     internal_api_key: SecretStr | None = None
 

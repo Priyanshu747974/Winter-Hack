@@ -111,26 +111,27 @@ def test_contacts_are_private_to_the_rider(client):
 
 
 def test_legacy_trusted_contact_endpoints_unchanged(client):
-    rider_id, _ = new_rider(client)
+    rider_id, h = new_rider(client)
     r = client.put(
         f"{API}/riders/{rider_id}/trusted-contact",
         json={"name": "Bhai", "phone": "+919876543210", "email": "bhai@example.com"},
+        headers=h,
     )
     assert r.status_code == 200 and r.json()["trusted_contact"]["name"] == "Bhai"
 
 
 def test_manual_sos_uses_sns_when_enabled(client, use_settings, sns):
-    rider_id, h = new_rider(client)
+    _, h = new_rider(client)
     add_contact(client, h, notify_on=["manual_sos"])
     use_settings(get_settings().model_copy(update={"alert_notifier": "sns"}))
-    r = client.post(f"{API}/alerts", json={"rider_id": rider_id, "lat": 31.1, "lon": 77.17})
+    r = client.post(f"{API}/alerts", json={"lat": 31.1, "lon": 77.17}, headers=h)
     assert r.status_code == 201 and r.json()["status"] == "notified"
     assert "pressed the SOS button" in sns.published[-1]["message"]
 
 
 def test_manual_sos_default_behaviour_unchanged(client, sns):
-    rider_id, h = new_rider(client)
+    _, h = new_rider(client)
     add_contact(client, h)
-    r = client.post(f"{API}/alerts", json={"rider_id": rider_id, "lat": 31.1, "lon": 77.17})
+    r = client.post(f"{API}/alerts", json={"lat": 31.1, "lon": 77.17}, headers=h)
     assert r.status_code == 201 and r.json()["status"] == "pending"  # v0.2: no legacy contact -> pending
     assert sns.published == []

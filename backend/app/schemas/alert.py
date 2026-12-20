@@ -21,7 +21,7 @@ class AlertStatus(StrEnum):
 
 
 class AlertCreate(BaseModel):
-    rider_id: uuid.UUID
+    rider_id: uuid.UUID | None = Field(None, description="Optional; must be the signed-in rider")
     lat: float = Field(..., ge=-90, le=90)
     lon: float = Field(..., ge=-180, le=180)
     trigger: AlertTrigger = AlertTrigger.manual

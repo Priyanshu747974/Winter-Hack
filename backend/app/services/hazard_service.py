@@ -8,15 +8,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import NotFoundError
-from app.models import HazardReport
-from app.repositories import hazard_repo, rider_repo
+from app.models import HazardReport, Rider
+from app.repositories import hazard_repo
 from app.schemas.hazard import HazardCreate, HazardType
 from app.services.route_service import NearbyReport
 from app.utils.geo import LatLon, bounding_box, haversine_m
 
 
-def create_report(db: Session, data: HazardCreate, settings: Settings) -> HazardReport:
-    if data.rider_id is not None and rider_repo.get(db, data.rider_id) is None:
+def create_report(db: Session, rider: Rider, data: HazardCreate, settings: Settings) -> HazardReport:
+    if data.rider_id is not None and data.rider_id != rider.id:
         raise NotFoundError(f"Rider {data.rider_id} not found")
     ttl = (
         settings.hazard_closure_ttl_min
@@ -24,7 +24,7 @@ def create_report(db: Session, data: HazardCreate, settings: Settings) -> Hazard
         else settings.hazard_default_ttl_min
     )
     report = HazardReport(
-        rider_id=data.rider_id,
+        rider_id=rider.id,
         type=data.type.value,
         severity=data.severity,
         lat=data.lat,

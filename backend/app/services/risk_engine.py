@@ -291,9 +291,7 @@ def score_air(pm25: float | None, t: RiskThresholds) -> HazardScore:
     return HazardScore(score, f"PM2.5 {pm25:.0f} µg/m³")
 
 
-def recommended_speed_limit(
-    inputs: RiskInputs, scores: dict[str, int], t: RiskThresholds
-) -> tuple[int, str]:
+def recommended_speed_limit(inputs: RiskInputs, scores: dict[str, int], t: RiskThresholds) -> tuple[int, str]:
     """Compute a conservative max safe speed suggestion (km/h) from live conditions."""
     if inputs.closure_reported:
         return 0, "Road closure reported — do not enter, take an alternate route."

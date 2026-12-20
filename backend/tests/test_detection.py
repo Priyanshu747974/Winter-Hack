@@ -109,14 +109,15 @@ def test_obstacle_voice_alert(client):
 
 
 def test_shift_log_any_india_location(client):
-    rider_id, _ = new_rider(client)
+    rider_id, h = new_rider(client)
     started = client.post(
         f"{API}/shift/logs",
         json={"rider_id": rider_id, "lat": 26.9124, "lon": 75.7873, "location_name": "Jaipur"},
+        headers=h,
     )
     assert started.status_code == 201, started.text
     log = started.json()
     assert log["zone_id"] is None and log["location_name"] == "Jaipur"
-    ended = client.post(f"{API}/shift/logs/{log['id']}/end")
+    ended = client.post(f"{API}/shift/logs/{log['id']}/end", headers=h)
     assert ended.status_code == 200, ended.text
     assert ended.json()["ended_at"] is not None

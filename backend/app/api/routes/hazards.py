@@ -3,11 +3,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import DbDep, SettingsDep
+from app.api.deps import CurrentRiderDep, DbDep, SettingsDep, rate_limit
 from app.core.errors import NotFoundError
 from app.models import HazardReport
 from app.repositories import hazard_repo
-from app.schemas.hazard import HazardCreate, HazardOut, NearbyHazard, NearbyHazardsOut
+from app.schemas.hazard import HazardCreate, HazardOut, NearbyHazard, NearbyHazardsOut, OwnHazardOut
 from app.services import hazard_service
 
 router = APIRouter(prefix="/hazards", tags=["hazards"])
@@ -15,14 +15,17 @@ router = APIRouter(prefix="/hazards", tags=["hazards"])
 
 @router.post(
     "",
-    response_model=HazardOut,
+    response_model=OwnHazardOut,
     status_code=status.HTTP_201_CREATED,
     summary="Report a hazard",
+    dependencies=[rate_limit("hazard_per_min")],
 )
-def report_hazard(body: HazardCreate, db: DbDep, settings: SettingsDep) -> HazardReport:
+def report_hazard(
+    body: HazardCreate, rider: CurrentRiderDep, db: DbDep, settings: SettingsDep
+) -> HazardReport:
     """Report fog, ice, snow, a parked vehicle, an accident, a closure or a pothole.
     Reports expire after 30 minutes (closures after 3 hours)."""
-    return hazard_service.create_report(db, body, settings)
+    return hazard_service.create_report(db, rider, body, settings)
 
 
 @router.get("/nearby", response_model=NearbyHazardsOut, summary="Active hazards near a point")

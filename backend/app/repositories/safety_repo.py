@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -29,6 +29,19 @@ def credential_for_rider(db: Session, rider_id) -> RiderCredential | None:
 
 def credential_by_hash(db: Session, token_hash: str) -> RiderCredential | None:
     return db.scalar(select(RiderCredential).where(RiderCredential.token_hash == token_hash))
+
+
+def credential_expired(cred: RiderCredential, now: datetime, idle_days: int) -> bool:
+    """A token that nobody used for `idle_days` stops working (0 = never expires)."""
+    last = cred.last_used_at or cred.rotated_at or cred.created_at
+    return idle_days > 0 and last is not None and now - last > timedelta(days=idle_days)
+
+
+def touch_credential(db: Session, cred: RiderCredential, now: datetime) -> None:
+    """Remember that the token is in use. Written at most once a day per rider."""
+    if cred.last_used_at is None or now - cred.last_used_at > timedelta(days=1):
+        cred.last_used_at = now
+        db.commit()
 
 
 # ---------------------------------------------------------------- sessions

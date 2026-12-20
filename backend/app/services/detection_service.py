@@ -13,7 +13,7 @@ from app.models import DetectionEvent, Rider
 from app.repositories import safety_repo
 from app.schemas.detection import DetectionIn, NearbyDetectionOut
 from app.services.voice_phrases import obstacle_alert_text
-from app.utils.geo import haversine_m
+from app.utils.geo import bounding_box, haversine_m
 
 
 def record(db: Session, rider: Rider, data: DetectionIn, now: datetime, settings: Settings) -> DetectionEvent:
@@ -62,9 +62,14 @@ def nearby(
     low_visibility: bool = False,
 ) -> list[NearbyDetectionOut]:
     cutoff = now - timedelta(minutes=max_age_min)
+    min_lat, max_lat, min_lon, max_lon = bounding_box((lat, lon), radius_m)
     rows = db.scalars(
         select(DetectionEvent)
-        .where(DetectionEvent.detected_at >= cutoff)
+        .where(
+            DetectionEvent.detected_at >= cutoff,
+            DetectionEvent.lat.between(min_lat, max_lat),
+            DetectionEvent.lon.between(min_lon, max_lon),
+        )
         .order_by(DetectionEvent.detected_at.desc())
         .limit(200)
     )

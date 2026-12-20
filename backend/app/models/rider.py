@@ -1,15 +1,16 @@
 import uuid
 
-from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy import ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, TimestampMixin
 
 
 class Rider(TimestampMixin, Base):
-    """A rider profile. Created anonymously from the app (no login yet)."""
+    """A rider profile. The phone number is the sign-in name, so it is unique."""
 
     __tablename__ = "riders"
+    __table_args__ = (Index("uq_riders_phone", "phone", unique=True),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     display_name: Mapped[str] = mapped_column(String(80), nullable=False)

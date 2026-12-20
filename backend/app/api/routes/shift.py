@@ -4,12 +4,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import DbDep, RiskServiceDep
+from app.api.deps import CurrentRiderDep, DbDep, RiskServiceDep
 from app.api.routes.risk import persist
 from app.core.errors import NotFoundError, ValidationFailedError
 from app.core.zones import get_zone
-from app.models import ShiftLog
-from app.repositories import rider_repo, risk_repo, shift_repo
+from app.models import Rider, ShiftLog
+from app.repositories import risk_repo, shift_repo
 from app.schemas.shift import (
     DangerousHour,
     ShiftLogCreate,
@@ -55,7 +55,8 @@ async def shift_plan(
     day = shift_date or shift.default_shift_date(datetime.now(svc.tz))
     start = shift.shift_start_for(day, svc.tz)
     hours = await svc.hourly(loc, start, shift.SHIFT_HOURS, riding_speed_kmh)
-    persist(db, loc, hours)
+    if svc.is_baseline(hill_mode, riding_speed_kmh):
+        persist(db, loc, hours)
 
     best = shift.best_window(hours)
     avoid = shift.avoid_windows(hours)
@@ -81,14 +82,21 @@ async def shift_plan(
 
 
 # ----------------------------- shift logs --------------------------------- #
+def _own_log(db, rider: Rider, log_id: uuid.UUID) -> ShiftLog:
+    log = shift_repo.get(db, log_id)
+    if log is None or log.rider_id != rider.id:
+        raise NotFoundError(f"Shift log {log_id} not found")
+    return log
+
+
 @router.post(
     "/logs",
     response_model=ShiftLogOut,
     status_code=status.HTTP_201_CREATED,
     summary="Start a shift log",
 )
-def start_shift_log(db: DbDep, body: ShiftLogCreate) -> ShiftLog:
-    if rider_repo.get(db, body.rider_id) is None:
+def start_shift_log(db: DbDep, rider: CurrentRiderDep, body: ShiftLogCreate) -> ShiftLog:
+    if body.rider_id is not None and body.rider_id != rider.id:
         raise NotFoundError(f"Rider {body.rider_id} not found")
     zone_id: str | None = None
     lat = body.lat
@@ -109,7 +117,7 @@ def start_shift_log(db: DbDep, body: ShiftLogCreate) -> ShiftLog:
     return shift_repo.add(
         db,
         ShiftLog(
-            rider_id=body.rider_id,
+            rider_id=rider.id,
             zone_id=zone_id,
             lat=lat,
             lon=lon,
@@ -121,13 +129,15 @@ def start_shift_log(db: DbDep, body: ShiftLogCreate) -> ShiftLog:
 
 @router.post("/logs/{log_id}/end", response_model=ShiftLogOut, summary="End a shift log")
 async def end_shift_log(
-    db: DbDep, svc: RiskServiceDep, log_id: uuid.UUID, body: ShiftLogEnd | None = None
+    db: DbDep,
+    svc: RiskServiceDep,
+    rider: CurrentRiderDep,
+    log_id: uuid.UUID,
+    body: ShiftLogEnd | None = None,
 ) -> ShiftLog:
     """Close the shift and attach a proof-of-conditions summary from stored risk scores
     (for seeded zones) or live coordinates snapshot (for any location in India)."""
-    log = shift_repo.get(db, log_id)
-    if log is None:
-        raise NotFoundError(f"Shift log {log_id} not found")
+    log = _own_log(db, rider, log_id)
     if log.ended_at is not None:
         raise ValidationFailedError("Shift already ended")
     ended = (body.ended_at if body and body.ended_at else None) or datetime.now(UTC)
@@ -206,8 +216,5 @@ async def end_shift_log(
 
 
 @router.get("/logs/{log_id}", response_model=ShiftLogOut, summary="Get a shift log")
-def get_shift_log(db: DbDep, log_id: uuid.UUID) -> ShiftLog:
-    log = shift_repo.get(db, log_id)
-    if log is None:
-        raise NotFoundError(f"Shift log {log_id} not found")
-    return log
+def get_shift_log(db: DbDep, rider: CurrentRiderDep, log_id: uuid.UUID) -> ShiftLog:
+    return _own_log(db, rider, log_id)

@@ -13,6 +13,9 @@ from collections import defaultdict, deque
 
 from app.core.errors import TooManyRequestsError
 
+MAX_KEYS = 20_000
+LONGEST_WINDOW_S = 86_400.0
+
 
 class RateLimiter:
     def __init__(self) -> None:
@@ -24,6 +27,8 @@ class RateLimiter:
             return
         now = time.monotonic()
         with self._lock:
+            if len(self._hits) > MAX_KEYS:
+                self._prune(now)
             hits = self._hits[key]
             while hits and now - hits[0] >= window_s:
                 hits.popleft()
@@ -31,3 +36,8 @@ class RateLimiter:
                 retry = int(window_s - (now - hits[0])) + 1
                 raise TooManyRequestsError(f"Too many requests. Try again in {retry} s.")
             hits.append(now)
+
+    def _prune(self, now: float) -> None:
+        """Forget callers whose last request is older than the longest window."""
+        for key in [k for k, h in self._hits.items() if not h or now - h[-1] >= LONGEST_WINDOW_S]:
+            del self._hits[key]

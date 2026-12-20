@@ -95,7 +95,7 @@ class MockSns:
         self.published.append(
             {"target": target, "subject": subject, "message": message, "message_id": message_id}
         )
-        logger.warning("MOCK SNS publish to %s | %s | %s", target, subject, message.replace("\n", " / "))
+        logger.warning("MOCK SNS publish to %s: nothing was sent", target)
         return PublishResult(True, message_id)
 
     def publish_to_contact(self, contact_id: str, subject: str, message: str) -> PublishResult:

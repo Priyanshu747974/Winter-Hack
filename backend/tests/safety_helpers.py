@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import itertools
 from datetime import UTC, datetime
 
 from app.core.config import Settings, get_settings
 
 API = "/api/v1"
+
+_numbers = itertools.count(9_000_000_001)
 
 
 def utcnow() -> datetime:
@@ -27,13 +30,13 @@ def with_settings(base: Settings | None = None, **top) -> Settings:
 
 
 def new_rider(
-    client, name: str = "Ravi", language: str = "hi", phone: str = "+919876543210"
+    client, name: str = "Ravi", language: str = "hi", phone: str | None = None
 ) -> tuple[str, dict[str, str]]:
     r = client.post(
         f"{API}/riders",
         json={
             "display_name": name,
-            "phone": phone,
+            "phone": phone or f"+91{next(_numbers)}",
             "language": language,
             "home_zone_id": "noida-sec-62",
         },
@@ -43,9 +46,7 @@ def new_rider(
     return body["id"], {"Authorization": f"Bearer {body['access_token']}"}
 
 
-def add_contact(
-    client, headers, email="family@example.com", phone="+919876501234", notify_on=None, **extra
-):
+def add_contact(client, headers, email="family@example.com", phone="+919876501234", notify_on=None, **extra):
     payload = {
         "name": "Sunita",
         "relationship": "sister",

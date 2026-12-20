@@ -34,7 +34,7 @@ class ShiftPlanOut(BaseModel):
 
 
 class ShiftLogCreate(BaseModel):
-    rider_id: uuid.UUID
+    rider_id: uuid.UUID | None = Field(None, description="Optional; must be the signed-in rider")
     zone_id: str | None = None
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)

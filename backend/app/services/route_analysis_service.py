@@ -206,7 +206,7 @@ class RouteAnalysisService:
                     modifier=s.modifier,
                     road_name=s.name,
                     distance_m=round(s.distance_m, 1),
-                    duration_s=round(s.duration_s, 1),
+                    duration_s=round(s.duration_s * self.settings.route_duration_factor, 1),
                     location=_c(s.location),
                 )
                 for s in r.steps
@@ -252,15 +252,11 @@ class RouteAnalysisService:
             "Weather comes from a forecast grid of about 5 km: segments in the same grid cell share one "
             "forecast. It is not measured separately for each 1 km segment.",
             "Each segment uses the forecast hour in which the rider is expected to reach its middle "
-            "(departure time + OSRM travel time"
-            + (f" x {s.route_duration_factor}" if s.route_duration_factor != 1.0 else "")
-            + ").",
+            "(departure time + estimated travel time).",
         ]
         for label, wp in zip(("Pickup", "Drop"), routes[0].waypoints if routes else [], strict=False):
             if wp.snap_distance_m is not None and wp.snap_distance_m > 300.0:
-                notes.append(
-                    f"{label} was snapped {wp.snap_distance_m:.0f} m to the nearest routable road."
-                )
+                notes.append(f"{label} was snapped {wp.snap_distance_m:.0f} m to the nearest routable road.")
 
         prepared: list[_Prepared] = []
         for i, r in enumerate(routes):

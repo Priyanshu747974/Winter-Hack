@@ -127,6 +127,13 @@ class RiskService:
         self.settings = settings
         self.tz = ZoneInfo(settings.timezone)
 
+    def is_baseline(self, hill_mode: bool | None, riding_speed_kmh: float | None) -> bool:
+        """True when a score describes the zone itself and may be stored for everybody.
+
+        Scores for one rider's own speed or a forced hill mode are answered, not stored."""
+        default = self.settings.risk.chill.riding_speed_kmh
+        return hill_mode is None and (riding_speed_kmh is None or riding_speed_kmh == default)
+
     async def weather_hours(self, loc: ResolvedLocation) -> list[HourlyWeather]:
         (hours,) = await self.weather.get_hourly([(loc.lat, loc.lon)])
         return hours

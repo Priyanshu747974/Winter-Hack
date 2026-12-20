@@ -80,3 +80,47 @@ def test_upgrade_downgrade_upgrade(scratch_db):
     eng.dispose()
     alembic(scratch_db, "upgrade", "head")
     assert tables(scratch_db) >= V03_TABLES
+
+
+def test_duplicate_phones_are_resolved_and_restored(scratch_db):
+    alembic(scratch_db, "upgrade", "c8f1a2b3d4e5")
+    eng = create_engine(scratch_db)
+    insert = text(
+        "INSERT INTO riders (id, display_name, phone, pin_hash, language, riding_speed_kmh, "
+        "created_at, updated_at) "
+        "VALUES (:id, :name, :phone, :pin, 'hi', 30, now(), now() - make_interval(days => :age))"
+    )
+    rows = [  # name, phone, pin, days since the last update
+        ("newest", "+919876500001", None, 0),
+        ("with-pin", "+919876500001", "scrypt$x$y", 5),
+        ("old", "+919876500001", None, 9),
+        ("alone", "+919876500002", None, 3),
+        ("none-a", None, None, 1),
+        ("none-b", None, None, 1),
+    ]
+    with eng.begin() as conn:
+        for name, phone, pin, age in rows:
+            conn.execute(insert, {"id": uuid.uuid4(), "name": name, "phone": phone, "pin": pin, "age": age})
+
+    def phones() -> dict:
+        with eng.connect() as conn:
+            return dict(conn.execute(text("SELECT display_name, phone FROM riders")).all())
+
+    before = phones()
+    alembic(scratch_db, "upgrade", "head")
+    assert phones() == {**before, "newest": None, "old": None}  # the rider who can sign in keeps it
+    alembic(scratch_db, "downgrade", "c8f1a2b3d4e5")
+    assert phones() == before
+    eng.dispose()
+
+
+def test_models_match_the_migrations(scratch_db):
+    alembic(scratch_db, "upgrade", "head")
+    eng = create_engine(scratch_db)
+    try:
+        with eng.connect() as conn:
+            indexes = {i["name"]: i["unique"] for i in inspect(conn).get_indexes("riders")}
+            columns = {c["name"] for c in inspect(conn).get_columns("rider_credentials")}
+    finally:
+        eng.dispose()
+    assert indexes["uq_riders_phone"] is True and "last_used_at" in columns

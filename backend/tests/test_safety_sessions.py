@@ -65,7 +65,9 @@ def test_pause_break_resume_end(client):
 
 def test_session_can_link_to_existing_shift_log(client):
     rider_id, h = new_rider(client)
-    log = client.post(f"{API}/shift/logs", json={"rider_id": rider_id, "zone_id": "noida-sec-62"}).json()
+    log = client.post(
+        f"{API}/shift/logs", json={"rider_id": rider_id, "zone_id": "noida-sec-62"}, headers=h
+    ).json()
     r = client.post(
         f"{API}/safety/sessions", json={"consent_location": True, "shift_log_id": log["id"]}, headers=h
     )

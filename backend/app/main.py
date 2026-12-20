@@ -32,7 +32,8 @@ from app.api.routes import (
 )
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
-from app.core.logging import setup_logging
+from app.core.logging import log_requests, setup_logging
+from app.core.production import check_production
 from app.integrations.aws.audio_storage import make_audio_store
 from app.integrations.aws.polly import make_polly
 from app.integrations.aws.sns import make_sns
@@ -64,7 +65,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    setup_logging(settings.log_level)
+    setup_logging(settings.log_level, settings.log_format)
+    check_production(settings)
 
     app = FastAPI(
         title=settings.app_name,
@@ -83,6 +85,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    log_requests(app)
     register_exception_handlers(app)
 
     for module in (health, zones, weather, risk, shift, route, hazards, riders, alerts):

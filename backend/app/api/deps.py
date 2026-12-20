@@ -1,5 +1,7 @@
 """FastAPI dependencies. Tests override these to plug in fakes."""
 
+import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -9,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 
 # --- added for voice and rider safety (v0.3) ---
-from app.core.errors import UnauthorizedError  # noqa: E402
+from app.core.errors import NotFoundError, UnauthorizedError  # noqa: E402
 from app.core.rate_limit import RateLimiter  # noqa: E402
 from app.core.security import hash_token  # noqa: E402
 from app.database.connection import get_db
@@ -145,19 +147,49 @@ NotifierDep = Annotated[Notifier, Depends(get_notifier)]
 
 def get_current_rider(
     db: DbDep,
+    settings: SettingsDep,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> Rider:
     """The rider who owns the bearer token. Cognito can replace this function later."""
     if credentials is None or not credentials.credentials:
         raise UnauthorizedError("Missing rider token. Send 'Authorization: Bearer <access_token>'.")
     cred = safety_repo.credential_by_hash(db, hash_token(credentials.credentials))
-    rider = rider_repo.get(db, cred.rider_id) if cred else None
+    now = datetime.now(UTC)
+    if cred is None or safety_repo.credential_expired(cred, now, settings.token_idle_days):
+        raise UnauthorizedError("Invalid or expired rider token. Please sign in again.")
+    rider = rider_repo.get(db, cred.rider_id)
     if rider is None:
         raise UnauthorizedError("Invalid rider token")
+    safety_repo.touch_credential(db, cred, now)
     return rider
 
 
 CurrentRiderDep = Annotated[Rider, Depends(get_current_rider)]
+
+
+def get_own_rider(rider_id: uuid.UUID, rider: CurrentRiderDep) -> Rider:
+    """The signed-in rider, only if the `rider_id` in the path is their own.
+
+    Someone else's id answers 404, exactly like an id that does not exist."""
+    if rider_id != rider.id:
+        raise NotFoundError(f"Rider {rider_id} not found")
+    return rider
+
+
+OwnRiderDep = Annotated[Rider, Depends(get_own_rider)]
+
+
+def client_ip(request: Request, settings: Settings) -> str:
+    """The caller's address, for limits on endpoints that work without sign-in.
+
+    Behind a proxy every request comes from the proxy's address, so the proxy must
+    overwrite CLIENT_IP_HEADER with the real one. Leave it unset without such a proxy:
+    a caller could otherwise send any value."""
+    if settings.client_ip_header:
+        forwarded = request.headers.get(settings.client_ip_header, "").strip()
+        if forwarded:
+            return forwarded[:64]
+    return request.client.host if request.client else "unknown"
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:

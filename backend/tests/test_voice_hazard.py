@@ -63,7 +63,8 @@ def test_unconfirmed_or_invalid_reports_are_rejected(client):
 
 
 def test_existing_tap_reports_still_work_and_accept_new_types(client):
-    r = client.post(f"{API}/hazards", json={"type": "pothole", **NOIDA})
+    _, h = new_rider(client)
+    r = client.post(f"{API}/hazards", json={"type": "pothole", **NOIDA}, headers=h)
     assert r.status_code == 201 and r.json()["source"] == "tap"
-    r = client.post(f"{API}/hazards", json={"type": "animal", **NOIDA})
+    r = client.post(f"{API}/hazards", json={"type": "animal", **NOIDA}, headers=h)
     assert r.status_code == 201

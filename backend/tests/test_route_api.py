@@ -13,6 +13,7 @@ from app.database.connection import get_sessionmaker
 from app.models import HazardReport
 from app.schemas.routing import Coordinates, GeocodeOut, Place, RouteAnalysisOut, RouteGenerateOut
 from tests.routing_fakes import NOIDA_A, NOIDA_B, FakeRoadRouter, noida_paths
+from tests.safety_helpers import new_rider
 
 IST = ZoneInfo("Asia/Kolkata")
 API = "/api/v1"
@@ -85,7 +86,9 @@ def test_alternatives_full_analysis(client, router):
 def test_db_reports_raise_risk_and_change_recommendation(client, router):
     path = noida_paths()[0]
     mid = path[len(path) // 2]
-    r = client.post(f"{API}/hazards", json={"type": "accident", "severity": 3, "lat": mid[0], "lon": mid[1]})
+    _, h = new_rider(client)
+    accident = {"type": "accident", "severity": 3, "lat": mid[0], "lon": mid[1]}
+    r = client.post(f"{API}/hazards", json=accident, headers=h)
     assert r.status_code == 201
     hid = r.json()["id"]
     out = client.post(f"{API}/route/alternatives", json=body()).json()

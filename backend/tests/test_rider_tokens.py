@@ -12,7 +12,9 @@ def test_create_rider_returns_token_once(client):
     body = r.json()
     assert r.status_code == 201 and body["access_token"].startswith("nrt_")
     assert body["display_name"] == "Ravi" and "trusted_contact" in body  # v0.2 fields unchanged
-    got = client.get(f"{API}/riders/{body['id']}").json()
+    got = client.get(
+        f"{API}/riders/{body['id']}", headers={"Authorization": f"Bearer {body['access_token']}"}
+    ).json()
     assert "access_token" not in got
 
 

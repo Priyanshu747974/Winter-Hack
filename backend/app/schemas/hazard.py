@@ -27,7 +27,7 @@ class ReportSource(StrEnum):
 
 
 class HazardCreate(BaseModel):
-    rider_id: uuid.UUID | None = None
+    rider_id: uuid.UUID | None = Field(None, description="Optional; must be the signed-in rider")
     type: HazardType
     severity: int = Field(2, ge=1, le=3, description="1 = minor, 2 = serious, 3 = dangerous")
     lat: float = Field(..., ge=-90, le=90)
@@ -37,8 +37,9 @@ class HazardCreate(BaseModel):
 
 
 class HazardOut(BaseModel):
+    """What everybody can read. It never says who reported the hazard."""
+
     id: uuid.UUID
-    rider_id: uuid.UUID | None
     type: HazardType
     severity: int
     lat: float
@@ -49,6 +50,12 @@ class HazardOut(BaseModel):
     expires_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class OwnHazardOut(HazardOut):
+    """The answer to the rider who sent the report."""
+
+    rider_id: uuid.UUID | None
 
 
 class NearbyHazard(HazardOut):
