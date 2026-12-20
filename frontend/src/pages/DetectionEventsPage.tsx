@@ -81,6 +81,8 @@ export function DetectionEventsPage() {
   const lastAutoLogRef = useRef<Record<string, number>>({});
   const lastVoiceAlertRef = useRef<Record<string, number>>({});
   const announcedNearbyIdsRef = useRef<Set<string>>(new Set());
+  const imageUrlRef = useRef<string | null>(null);
+  imageUrlRef.current = imageUrl;
 
   const weatherQuery = useQuery({
     queryKey: ['weather', 'current', activeLocation?.lat, activeLocation?.lon],
@@ -204,6 +206,9 @@ export function DetectionEventsPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
+  const recordMutationRef = useRef(recordMutation);
+  recordMutationRef.current = recordMutation;
+
   const loadModel = useCallback(async (): Promise<CocoModel | null> => {
     if (modelRef.current) return modelRef.current;
     setModelStatus('loading');
@@ -286,9 +291,8 @@ export function DetectionEventsPage() {
   useEffect(() => {
     return () => {
       stopCamera();
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stopCamera]);
 
   const startCamera = async () => {
@@ -354,7 +358,7 @@ export function DetectionEventsPage() {
               const prev = lastAutoLogRef.current[item.category] ?? 0;
               if (ts - prev >= 15_000) {
                 lastAutoLogRef.current[item.category] = ts;
-                recordMutation.mutate(item);
+                recordMutationRef.current.mutate(item);
               }
             }
           }
@@ -383,7 +387,6 @@ export function DetectionEventsPage() {
     activeLocation,
     processPredictions,
     drawBoxes,
-    recordMutation,
     speakAlert,
   ]);
 
@@ -405,6 +408,12 @@ export function DetectionEventsPage() {
       try {
         const img = imageRef.current;
         if (!img) return;
+        if (!img.complete) {
+          await new Promise<void>((resolve, reject) => {
+            img.onload = () => resolve();
+            img.onerror = () => reject(new Error('Image failed to load'));
+          });
+        }
         const preds = await model.detect(img, 15, minConfidence);
         const items = processPredictions(preds);
         setDetections(items);

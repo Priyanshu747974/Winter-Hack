@@ -374,6 +374,7 @@ export function TrustedContactsPage() {
                           <Button
                             size="sm"
                             variant="secondary"
+                            disabled={refreshVerifyMutation.isPending}
                             onClick={() => refreshVerifyMutation.mutate(c.id)}
                             title="Refresh verification status"
                           >
@@ -384,6 +385,7 @@ export function TrustedContactsPage() {
                           <Button
                             size="sm"
                             variant="secondary"
+                            disabled={resendVerifyMutation.isPending}
                             onClick={() => resendVerifyMutation.mutate(c.id)}
                           >
                             Resend

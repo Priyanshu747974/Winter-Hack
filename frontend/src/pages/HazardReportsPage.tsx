@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Crosshair, Mic, MicOff, Send } from 'lucide-react';
 import { toast } from 'sonner';
@@ -39,6 +39,12 @@ export function HazardReportsPage() {
   const [confirmedType, setConfirmedType] = useState<HazardType>('other');
   const [voiceSeverity, setVoiceSeverity] = useState(2);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
+
+  useEffect(() => {
+    return () => {
+      recRef.current?.stop();
+    };
+  }, []);
 
   const nearbyQuery = useQuery({
     queryKey: ['hazards', 'nearby', coords?.lat, coords?.lon, radiusM],
@@ -140,7 +146,12 @@ export function HazardReportsPage() {
     };
     rec.onend = () => setListening(false);
     setListening(true);
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+      toast.error('Could not start microphone. Please type the hazard description.');
+    }
   };
 
   return (

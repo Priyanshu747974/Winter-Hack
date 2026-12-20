@@ -12,12 +12,12 @@ import { Button, Card, CardHeader } from '../components/common/Card';
 import { EMERGENCY_DISCLAIMER } from '../constants/hazards';
 import { useRider } from '../context/RiderContext';
 import { useZonesQuery } from '../hooks/useBackendStatus';
-import { nameSchema, phoneSchema, ridingSpeedSchema } from '../utils/validation';
+import { nameSchema, optionalPinSchema, phoneSchema } from '../utils/validation';
 
 const profileSchema = z.object({
   display_name: nameSchema,
   phone: phoneSchema,
-  riding_speed_kmh: ridingSpeedSchema,
+  pin: optionalPinSchema,
   home_zone_id: z.string().optional(),
 });
 
@@ -35,7 +35,7 @@ export function SettingsPage() {
     defaultValues: {
       display_name: rider?.display_name ?? '',
       phone: rider?.phone ?? '',
-      riding_speed_kmh: rider?.riding_speed_kmh ?? 30,
+      pin: '',
       home_zone_id: rider?.home_zone_id ?? '',
     },
   });
@@ -45,7 +45,7 @@ export function SettingsPage() {
     form.reset({
       display_name: rider.display_name,
       phone: rider.phone ?? '',
-      riding_speed_kmh: rider.riding_speed_kmh,
+      pin: '',
       home_zone_id: rider.home_zone_id ?? '',
     });
   }, [rider, form]);
@@ -57,11 +57,12 @@ export function SettingsPage() {
       const updated = await riderApi.updateRider(riderId, {
         display_name: values.display_name,
         phone: values.phone,
+        pin: values.pin || undefined,
         language,
-        riding_speed_kmh: values.riding_speed_kmh,
         home_zone_id: values.home_zone_id || null,
       });
       updateRiderProfile(updated);
+      form.setValue('pin', '');
       toast.success('Profile updated.');
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -81,7 +82,8 @@ export function SettingsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">Settings</h1>
         <p className="mt-1 text-sm text-[#5A5E5B]">
-          Manage your profile, riding speed, home city, and language preference.
+          Manage your profile, home city, sign-in PIN, and language preference. Safe speed limits are now
+          recommended automatically from live road conditions.
         </p>
       </div>
 
@@ -92,7 +94,17 @@ export function SettingsPage() {
             <button
               key={lng}
               type="button"
-              onClick={() => setLanguage(lng)}
+              onClick={async () => {
+                setLanguage(lng);
+                if (riderId) {
+                  try {
+                    const updated = await riderApi.updateRider(riderId, { language: lng });
+                    updateRiderProfile(updated);
+                  } catch {
+                    // keep local language choice even if offline
+                  }
+                }
+              }}
               className={`min-h-[40px] rounded-lg border px-5 text-sm font-medium cursor-pointer ${
                 language === lng
                   ? 'border-[#0E5A4E] bg-[#0E5A4E] text-white'
@@ -144,24 +156,6 @@ export function SettingsPage() {
                 )}
               </div>
               <div>
-                <label htmlFor="set-speed" className="mb-1 block font-medium text-[#3F4441]">
-                  Riding Speed (km/h) *
-                </label>
-                <input
-                  id="set-speed"
-                  type="number"
-                  min={5}
-                  max={80}
-                  {...form.register('riding_speed_kmh')}
-                  className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
-                />
-                {form.formState.errors.riding_speed_kmh && (
-                  <p className="mt-1 text-[11px] text-[#B42318]">
-                    {form.formState.errors.riding_speed_kmh.message}
-                  </p>
-                )}
-              </div>
-              <div>
                 <label htmlFor="set-zone" className="mb-1 block font-medium text-[#3F4441]">
                   Home City
                 </label>
@@ -177,6 +171,23 @@ export function SettingsPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label htmlFor="set-pin" className="mb-1 block font-medium text-[#3F4441]">
+                  {rider.has_pin ? 'Change Sign-In PIN (optional)' : 'Set 4–6 Digit Sign-In PIN'}
+                </label>
+                <input
+                  id="set-pin"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  {...form.register('pin')}
+                  placeholder={rider.has_pin ? 'Leave blank to keep current PIN' : 'For signing in on other devices'}
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
+                />
+                {form.formState.errors.pin && (
+                  <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.pin.message}</p>
+                )}
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-3">

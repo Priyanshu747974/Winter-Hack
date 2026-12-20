@@ -1,19 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CheckCircle2,
   Crosshair,
+  EyeOff,
   Info,
   Loader2,
   Navigation,
   ShieldAlert,
+  Volume2,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../api/errors';
+import { detectionApi } from '../api/services/detectionApi';
 import { hazardApi } from '../api/services/hazardApi';
 import { routeApi } from '../api/services/routeApi';
 import type {
+  AnalysedRoute,
   Coordinates,
   HillModeOption,
   Place,
@@ -32,6 +37,82 @@ import {
   localDateTimeInputToIsoWithOffset,
   nowAsDateTimeLocalInput,
 } from '../utils/format';
+import { isSpeechSynthesisSupported, speakWithBrowser } from '../utils/speech';
+
+function computeRouteSafeSpeed(route: AnalysedRoute): { limit: number; advice: string; fogCount: number } {
+  let limit = 40;
+  let minVis: number | null = null;
+  let fogCount = 0;
+  let hasIce = false;
+  let hasIceRed = false;
+  let hasSnow = false;
+  let hasSnowRed = false;
+  let hasChillRed = false;
+  let hasClosure = false;
+  let hasHill = false;
+  for (const seg of route.segments) {
+    if (seg.closure) hasClosure = true;
+    if (seg.hill_mode.active) hasHill = true;
+    if (seg.weather.visibility_m !== null) {
+      minVis = minVis === null ? seg.weather.visibility_m : Math.min(minVis, seg.weather.visibility_m);
+      if (seg.weather.visibility_m < 500) fogCount += 1;
+    }
+    if (seg.risk.ice !== null) {
+      if (seg.risk.ice >= 70) hasIceRed = true;
+      else if (seg.risk.ice >= 35) hasIce = true;
+    }
+    if (seg.risk.snow !== null) {
+      if (seg.risk.snow >= 70) hasSnowRed = true;
+      else if (seg.risk.snow >= 35) hasSnow = true;
+    }
+    if (seg.risk.chill !== null && seg.risk.chill >= 70) hasChillRed = true;
+  }
+  if (hasClosure) {
+    return { limit: 0, advice: 'Road closure reported on this route — pick an alternative.', fogCount };
+  }
+  const reasons: string[] = [];
+  if (minVis !== null) {
+    if (minVis < 50) {
+      limit = Math.min(limit, 10);
+      reasons.push(`very dense fog (${Math.round(minVis)} m)`);
+    } else if (minVis < 200) {
+      limit = Math.min(limit, 15);
+      reasons.push(`dense fog (${Math.round(minVis)} m)`);
+    } else if (minVis < 500) {
+      limit = Math.min(limit, 25);
+      reasons.push(`moderate fog (${Math.round(minVis)} m)`);
+    } else if (minVis < 1000) {
+      limit = Math.min(limit, 30);
+      reasons.push(`mist (${Math.round(minVis)} m)`);
+    }
+  }
+  if (hasIceRed) {
+    limit = Math.min(limit, 15);
+    reasons.push('high black-ice risk');
+  } else if (hasIce) {
+    limit = Math.min(limit, 25);
+    reasons.push('possible black ice');
+  }
+  if (hasSnowRed) {
+    limit = Math.min(limit, 15);
+    reasons.push('heavy snowfall');
+  } else if (hasSnow) {
+    limit = Math.min(limit, 25);
+    reasons.push('snowfall');
+  }
+  if (hasHill) {
+    limit = Math.min(limit, 25);
+    reasons.push('hill terrain');
+  }
+  if (hasChillRed) {
+    limit = Math.min(limit, 25);
+    reasons.push('severe wind chill');
+  }
+  if (reasons.length === 0) {
+    return { limit, advice: 'Clear conditions — maintain safe night distance.', fogCount };
+  }
+  return { limit, advice: `Recommended max speed ${limit} km/h (${reasons.join(', ')}).`, fogCount };
+}
 
 export function RoutePlannerPage() {
   const { rider, language } = useRider();
@@ -43,14 +124,6 @@ export function RoutePlannerPage() {
 
   const [departureLocal, setDepartureLocal] = useState(nowAsDateTimeLocalInput);
   const [hillMode, setHillMode] = useState<HillModeOption>('auto');
-  const [ridingSpeed, setRidingSpeed] = useState<number>(rider?.riding_speed_kmh ?? 30);
-
-  useEffect(() => {
-    if (rider?.riding_speed_kmh) {
-      setRidingSpeed(rider.riding_speed_kmh);
-    }
-  }, [rider?.riding_speed_kmh]);
-
   const [analysis, setAnalysis] = useState<RouteAnalysisOut | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedSegment, setSelectedSegment] = useState<RouteSegmentOut | null>(null);
@@ -59,29 +132,47 @@ export function RoutePlannerPage() {
     queryKey: ['hazards', 'nearby', pickup?.lat, pickup?.lon],
     queryFn: () => hazardApi.getNearby(pickup!.lat, pickup!.lon, 15000),
     enabled: Boolean(pickup),
-    staleTime: 60_000,
+    staleTime: 15_000,
+    refetchInterval: 15_000,
+  });
+
+  const nearbyObstaclesQuery = useQuery({
+    queryKey: ['detections', 'nearby', pickup?.lat, pickup?.lon],
+    queryFn: () =>
+      detectionApi.getNearby({ lat: pickup!.lat, lon: pickup!.lon, radius_m: 5000, max_age_min: 30 }),
+    enabled: Boolean(pickup),
+    staleTime: 15_000,
+    refetchInterval: 15_000,
   });
 
   const analyseMutation = useMutation({
     mutationFn: () => {
       if (!pickup || !drop) throw new Error('Select both pickup and drop locations.');
-      if (!Number.isFinite(ridingSpeed) || ridingSpeed < 5 || ridingSpeed > 80) {
-        throw new Error('Riding speed must be between 5 and 80 km/h.');
-      }
+      const chosenDate = departureLocal ? new Date(departureLocal) : null;
+      const isTooOld =
+        !chosenDate ||
+        Number.isNaN(chosenDate.getTime()) ||
+        Date.now() - chosenDate.getTime() > 45 * 60_000;
+      const departureIso = isTooOld
+        ? localDateTimeInputToIsoWithOffset(nowAsDateTimeLocalInput())
+        : localDateTimeInputToIsoWithOffset(departureLocal);
       return routeApi.getAlternatives({
         pickup,
         drop,
-        departure_time: localDateTimeInputToIsoWithOffset(departureLocal),
+        departure_time: departureIso,
         alternatives: true,
         hill_mode: hillMode,
-        riding_speed_kmh: ridingSpeed,
+        riding_speed_kmh: rider?.riding_speed_kmh ?? 30,
       });
     },
     onSuccess: (data) => {
       setAnalysis(data);
-      setSelectedRouteId(data.recommended_route_id ?? data.routes[0]?.route_id ?? null);
+      setSelectedRouteId((prev) =>
+        prev && data.routes.some((r) => r.route_id === prev)
+          ? prev
+          : (data.recommended_route_id ?? data.routes[0]?.route_id ?? null),
+      );
       setSelectedSegment(null);
-      toast.success(`Analyzed ${data.routes.length} road route(s).`);
     },
     onError: (err) => {
       setAnalysis(null);
@@ -90,6 +181,18 @@ export function RoutePlannerPage() {
       toast.error(getErrorMessage(err));
     },
   });
+
+  // Real-time refresh of route conditions every 60s once a route is loaded
+  useEffect(() => {
+    if (!analysis || !pickup || !drop) return;
+    const id = window.setInterval(() => {
+      if (!analyseMutation.isPending) {
+        analyseMutation.mutate();
+      }
+    }, 60_000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(analysis), pickup?.lat, pickup?.lon, drop?.lat, drop?.lon, hillMode]);
 
   const handleSelectPlace = (target: 'pickup' | 'drop', place: Place) => {
     if (target === 'pickup') {
@@ -151,6 +254,36 @@ export function RoutePlannerPage() {
   };
 
   const selectedRoute = analysis?.routes.find((r) => r.route_id === selectedRouteId) ?? null;
+  const routeSpeedGuide = useMemo(
+    () => (selectedRoute ? computeRouteSafeSpeed(selectedRoute) : null),
+    [selectedRoute],
+  );
+  const nearbyObsCount = nearbyObstaclesQuery.data?.count ?? 0;
+
+  const speakRouteGuidance = useCallback(async () => {
+    if (!selectedRoute || !routeSpeedGuide) return;
+    if (!isSpeechSynthesisSupported()) {
+      toast.info('Voice guidance is unavailable in this browser.');
+      return;
+    }
+    const text =
+      language === 'hi'
+        ? routeSpeedGuide.limit === 0
+          ? 'सावधान! इस रास्ते पर सड़क बंद है। कृपया दूसरा रास्ता चुनें।'
+          : routeSpeedGuide.fogCount > 0
+            ? `ध्यान दें! आगे ${routeSpeedGuide.fogCount} हिस्सों में कोहरा है। गति ${routeSpeedGuide.limit} किलोमीटर प्रति घंटा से कम रखें, लो बीम जलाएं और नक्शे पर दिखाए रास्ते का पालन करें।${nearbyObsCount > 0 ? ` पास में ${nearbyObsCount} संभावित रुकावट दर्ज है।` : ''}`
+            : `रास्ता सामान्य है। सुरक्षित गति ${routeSpeedGuide.limit} किलोमीटर प्रति घंटा तक रखें।${nearbyObsCount > 0 ? ` पास में ${nearbyObsCount} संभावित रुकावट दर्ज है।` : ''}`
+        : routeSpeedGuide.limit === 0
+          ? 'Warning! A road closure is reported on this route. Please choose an alternate route.'
+          : routeSpeedGuide.fogCount > 0
+            ? `Caution! Fog detected on ${routeSpeedGuide.fogCount} segment${routeSpeedGuide.fogCount > 1 ? 's' : ''}. Keep speed below ${routeSpeedGuide.limit} kilometers per hour, turn on low beam, and follow the highlighted route on the map.${nearbyObsCount > 0 ? ` ${nearbyObsCount} nearby obstacle alert reported.` : ''}`
+            : `Conditions look clear. Maintain a safe speed up to ${routeSpeedGuide.limit} kilometers per hour.${nearbyObsCount > 0 ? ` ${nearbyObsCount} nearby obstacle alert reported.` : ''}`;
+    try {
+      await speakWithBrowser(text, language);
+    } catch {
+      toast.error('Could not play voice guidance.');
+    }
+  }, [selectedRoute, routeSpeedGuide, nearbyObsCount, language]);
 
   return (
     <div className="space-y-6">
@@ -168,7 +301,10 @@ export function RoutePlannerPage() {
               id="pickup-search"
               label="Pickup Location"
               value={pickupQuery}
-              onChangeText={setPickupQuery}
+              onChangeText={(v) => {
+                setPickupQuery(v);
+                if (!v.trim()) setPickup(null);
+              }}
               onSelectPlace={(p) => handleSelectPlace('pickup', p)}
               placeholder="Search pickup anywhere in India"
             />
@@ -178,7 +314,10 @@ export function RoutePlannerPage() {
               id="drop-search"
               label="Drop Location"
               value={dropQuery}
-              onChangeText={setDropQuery}
+              onChangeText={(v) => {
+                setDropQuery(v);
+                if (!v.trim()) setDrop(null);
+              }}
               onSelectPlace={(p) => handleSelectPlace('drop', p)}
               placeholder="Search destination anywhere in India"
             />
@@ -222,7 +361,7 @@ export function RoutePlannerPage() {
             />
           </div>
 
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-4">
             <label htmlFor="hill-mode" className="mb-1 block text-xs font-medium text-[#3F4441]">
               Terrain Mode
             </label>
@@ -238,22 +377,7 @@ export function RoutePlannerPage() {
             </select>
           </div>
 
-          <div className="lg:col-span-2">
-            <label htmlFor="route-speed" className="mb-1 block text-xs font-medium text-[#3F4441]">
-              Speed (km/h)
-            </label>
-            <input
-              id="route-speed"
-              type="number"
-              min={5}
-              max={80}
-              value={ridingSpeed}
-              onChange={(e) => setRidingSpeed(Number(e.target.value))}
-              className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
-            />
-          </div>
-
-          <div className="flex items-end lg:col-span-4">
+          <div className="flex items-end lg:col-span-5">
             <Button
               size="md"
               className="w-full"
@@ -325,6 +449,51 @@ export function RoutePlannerPage() {
             </Card>
           ) : (
             <>
+              {selectedRoute && routeSpeedGuide && (
+                <Card
+                  className={
+                    routeSpeedGuide.limit === 0 || routeSpeedGuide.fogCount > 0
+                      ? 'border-[#F4B4AE] bg-[#FEECEB]'
+                      : 'border-[#B2DFC5] bg-[#E7F5ED]'
+                  }
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      {routeSpeedGuide.fogCount > 0 ? (
+                        <EyeOff className="mt-0.5 h-5 w-5 shrink-0 text-[#B42318]" />
+                      ) : (
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#157347]" />
+                      )}
+                      <div className="space-y-0.5 text-xs">
+                        <p className="text-sm font-bold text-[#171918]">
+                          {routeSpeedGuide.limit === 0
+                            ? 'Do Not Enter — Route Closed'
+                            : `Suggested Max Speed: ≤ ${routeSpeedGuide.limit} km/h`}
+                        </p>
+                        <p className="text-[#3F4441]">{routeSpeedGuide.advice}</p>
+                        {nearbyObsCount > 0 && (
+                          <p className="font-medium text-[#B42318]">
+                            {nearbyObsCount} nearby obstacle alert(s) active along this area.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="secondary" onClick={speakRouteGuidance}>
+                        <Volume2 className="h-3.5 w-3.5 text-[#0E5A4E]" />
+                        Speak Guidance
+                      </Button>
+                      <Link
+                        to="/safety"
+                        className="inline-flex min-h-[34px] items-center rounded-lg bg-[#0E5A4E] px-3 text-xs font-medium text-white hover:bg-[#0A463D]"
+                      >
+                        Start Safety Session
+                      </Link>
+                    </div>
+                  </div>
+                </Card>
+              )}
+
               <Card className="border-[#C6DDD8] bg-[#EFF6F4]">
                 <div className="flex items-start gap-2.5">
                   {analysis.recommended_route_id ? (

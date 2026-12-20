@@ -40,6 +40,7 @@ export const ENDPOINTS = {
 
   // Riders & Tokens
   riders: '/riders',
+  riderLogin: '/riders/login',
   rider: (riderId: string) => `/riders/${encodeURIComponent(riderId)}`,
   riderAccessToken: (riderId: string) => `/riders/${encodeURIComponent(riderId)}/access-token`,
   riderTrustedContact: (riderId: string) => `/riders/${encodeURIComponent(riderId)}/trusted-contact`,

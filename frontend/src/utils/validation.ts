@@ -72,3 +72,14 @@ export const longitudeSchema = z.coerce
   .number({ invalid_type_error: 'Enter a valid longitude' })
   .min(-180, 'Longitude must be between -180 and 180')
   .max(180, 'Longitude must be between -180 and 180');
+
+export const pinSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9]{4,6}$/, 'Enter a 4 to 6 digit numeric PIN');
+
+export const optionalPinSchema = z
+  .string()
+  .trim()
+  .optional()
+  .refine((v) => !v || /^[0-9]{4,6}$/.test(v), 'Enter a 4 to 6 digit numeric PIN');

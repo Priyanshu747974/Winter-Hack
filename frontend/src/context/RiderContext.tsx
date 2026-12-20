@@ -174,7 +174,11 @@ export function RiderProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     registerUnauthorizedHandler(() => {
-      setAuthNotice('Your session has expired. Please set up your profile again.');
+      clearStoredSession();
+      setHasToken(false);
+      setRider(null);
+      setRiderId(null);
+      setAuthNotice('Your session has expired. Please sign in or create your profile again.');
     });
     return () => registerUnauthorizedHandler(null);
   }, []);

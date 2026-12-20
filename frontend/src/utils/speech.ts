@@ -4,19 +4,62 @@ export function isSpeechSynthesisSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
+function pickBestVoice(language: Language): SpeechSynthesisVoice | null {
+  if (!isSpeechSynthesisSupported()) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+  const wanted = language === 'hi' ? ['hi-in', 'hi'] : ['en-in', 'en-gb', 'en-us', 'en'];
+  for (const tag of wanted) {
+    const found = voices.find((v) => v.lang.toLowerCase().startsWith(tag));
+    if (found) return found;
+  }
+  return null;
+}
+
 export function speakWithBrowser(text: string, language: Language = 'hi'): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!isSpeechSynthesisSupported()) {
       reject(new Error('Browser speech synthesis is not supported on this device.'));
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
-    utterance.rate = 0.95;
-    utterance.onend = () => resolve();
-    utterance.onerror = () => reject(new Error('Browser speech playback failed.'));
-    window.speechSynthesis.speak(utterance);
+
+    const startSpeaking = () => {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
+      const voice = pickBestVoice(language);
+      if (voice) utterance.voice = voice;
+      utterance.rate = 0.95;
+
+      let settled = false;
+      const done = (err?: Error) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(safetyTimer);
+        if (err) reject(err);
+        else resolve();
+      };
+
+      // Prevent button from ever getting stuck on "Stop" if a browser drops onend
+      const maxMs = Math.max(6000, Math.min(25_000, text.length * 160));
+      const safetyTimer = window.setTimeout(() => done(), maxMs);
+
+      utterance.onend = () => done();
+      utterance.onerror = (ev) => {
+        if (ev.error === 'canceled' || ev.error === 'interrupted') {
+          done();
+          return;
+        }
+        done(new Error('Browser speech playback failed.'));
+      };
+      window.speechSynthesis.speak(utterance);
+    };
+
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+      window.setTimeout(startSpeaking, 50);
+    } else {
+      startSpeaking();
+    }
   });
 }
 

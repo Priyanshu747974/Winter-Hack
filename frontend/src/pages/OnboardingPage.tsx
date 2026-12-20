@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, CheckCircle2, Info, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Info, LogIn, ShieldCheck, UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../api/errors';
@@ -16,8 +16,10 @@ import {
   normalizePhone,
   optionalEmailSchema,
   optionalPhoneSchema,
+  optionalPinSchema,
   PHONE_ERROR_MESSAGE,
   phoneSchema,
+  pinSchema,
   ridingSpeedSchema,
 } from '../utils/validation';
 
@@ -25,6 +27,7 @@ const registerSchema = z
   .object({
     display_name: nameSchema,
     phone: phoneSchema,
+    pin: optionalPinSchema,
     language: z.enum(['hi', 'en']),
     riding_speed_kmh: ridingSpeedSchema,
     home_zone_id: z.string().optional(),
@@ -65,12 +68,19 @@ const registerSchema = z
     }
   });
 
+const loginSchema = z.object({
+  phone: phoneSchema,
+  pin: pinSchema,
+});
+
 type RegisterFormValues = z.infer<typeof registerSchema>;
+type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function OnboardingPage() {
   const navigate = useNavigate();
   const zonesQuery = useZonesQuery();
   const { saveAuthenticatedRider, setActiveLocation } = useRider();
+  const [mode, setMode] = useState<'register' | 'signin'>('register');
   const [submitting, setSubmitting] = useState(false);
   const [createdName, setCreatedName] = useState<string | null>(null);
 
@@ -80,6 +90,7 @@ export function OnboardingPage() {
     defaultValues: {
       display_name: '',
       phone: '',
+      pin: '',
       language: 'hi',
       riding_speed_kmh: 30,
       home_zone_id: '',
@@ -90,6 +101,20 @@ export function OnboardingPage() {
     },
   });
 
+  const loginForm = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    mode: 'onTouched',
+    defaultValues: { phone: '', pin: '' },
+  });
+
+  const syncHomeLocation = (homeZoneId?: string | null) => {
+    if (!homeZoneId || !zonesQuery.data) return;
+    const home = zonesQuery.data.find((z) => z.id === homeZoneId);
+    if (home) {
+      setActiveLocation({ name: home.name, lat: home.lat, lon: home.lon, zoneId: home.id });
+    }
+  };
+
   const onRegister = async (values: RegisterFormValues) => {
     setSubmitting(true);
     try {
@@ -99,6 +124,7 @@ export function OnboardingPage() {
       const created = await riderApi.createRider({
         display_name: values.display_name,
         phone: values.phone,
+        pin: values.pin || null,
         language: values.language,
         riding_speed_kmh: values.riding_speed_kmh,
         home_zone_id: values.home_zone_id || null,
@@ -117,13 +143,7 @@ export function OnboardingPage() {
       }
 
       saveAuthenticatedRider(created, created.access_token);
-
-      if (values.home_zone_id && zonesQuery.data) {
-        const home = zonesQuery.data.find((z) => z.id === values.home_zone_id);
-        if (home) {
-          setActiveLocation({ name: home.name, lat: home.lat, lon: home.lon, zoneId: home.id });
-        }
-      }
+      syncHomeLocation(values.home_zone_id);
 
       if (hasContact && values.tc_consent) {
         try {
@@ -144,6 +164,25 @@ export function OnboardingPage() {
 
       setCreatedName(created.display_name);
       toast.success('Welcome to Night Rider!');
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const onLogin = async (values: LoginFormValues) => {
+    setSubmitting(true);
+    try {
+      const authed = await riderApi.loginRider({ phone: values.phone, pin: values.pin });
+      if (!authed.access_token) {
+        toast.error('Could not sign in. Please try again.');
+        return;
+      }
+      saveAuthenticatedRider(authed, authed.access_token);
+      syncHomeLocation(authed.home_zone_id);
+      toast.success(`Welcome back, ${authed.display_name}!`);
+      navigate('/dashboard');
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -183,174 +222,246 @@ export function OnboardingPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">Create Your Rider Profile</h1>
+        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">
+          {mode === 'register' ? 'Create Your Rider Profile' : 'Sign In'}
+        </h1>
         <p className="mt-1 text-sm text-[#5A5E5B]">
-          Set up your preferences and emergency contact to receive alerts and safety check-ins.
+          {mode === 'register'
+            ? 'Set up your preferences and emergency contact to receive alerts and safety check-ins.'
+            : 'Sign in from any device with your phone number and PIN.'}
         </p>
       </div>
 
-      <Card>
-        <CardHeader title="Rider Details" subtitle="All fields marked with * are required." />
-        <form onSubmit={form.handleSubmit(onRegister)} noValidate className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="display_name" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
-                Full Name *
-              </label>
-              <input
-                id="display_name"
-                {...form.register('display_name')}
-                maxLength={80}
-                placeholder="e.g. Ravi Kumar"
-                className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
-              />
-              {form.formState.errors.display_name && (
-                <p className="mt-1 text-xs text-[#B42318]">{form.formState.errors.display_name.message}</p>
-              )}
-            </div>
+      <div className="inline-flex w-full rounded-lg border border-[#DDDAD0] bg-[#ECEAE3] p-0.5">
+        <button
+          type="button"
+          onClick={() => setMode('register')}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-md py-2 text-xs font-medium cursor-pointer ${
+            mode === 'register' ? 'bg-white text-[#171918] shadow-xs' : 'text-[#5A5E5B]'
+          }`}
+        >
+          <UserPlus className="h-3.5 w-3.5" /> New Rider
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('signin')}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-md py-2 text-xs font-medium cursor-pointer ${
+            mode === 'signin' ? 'bg-white text-[#171918] shadow-xs' : 'text-[#5A5E5B]'
+          }`}
+        >
+          <LogIn className="h-3.5 w-3.5" /> Sign In
+        </button>
+      </div>
 
-            <div>
-              <label htmlFor="phone" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
-                Phone Number *
-              </label>
-              <input
-                id="phone"
-                type="tel"
-                inputMode="tel"
-                maxLength={16}
-                {...form.register('phone')}
-                placeholder="+91 9876543210"
-                className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
-              />
-              {form.formState.errors.phone && (
-                <p className="mt-1 text-xs text-[#B42318]">{form.formState.errors.phone.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="language" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
-                Voice &amp; App Language
-              </label>
-              <select
-                id="language"
-                {...form.register('language')}
-                className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
-              >
-                <option value="hi">हिन्दी (Hindi)</option>
-                <option value="en">English</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="riding_speed_kmh" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
-                Typical Riding Speed (km/h) *
-              </label>
-              <input
-                id="riding_speed_kmh"
-                type="number"
-                min={5}
-                max={80}
-                {...form.register('riding_speed_kmh')}
-                className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
-              />
-              {form.formState.errors.riding_speed_kmh && (
-                <p className="mt-1 text-xs text-[#B42318]">
-                  {form.formState.errors.riding_speed_kmh.message}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="home_zone_id" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
-              Home City (optional — you can search any location in India later)
-            </label>
-            <select
-              id="home_zone_id"
-              {...form.register('home_zone_id')}
-              className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
-            >
-              <option value="">Choose later</option>
-              {zonesQuery.data?.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name} ({z.city}){z.is_hill ? ' • Hill' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-3 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-4">
-            <div className="flex items-start gap-2 text-xs text-[#3F4441]">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0E5A4E]" />
-              <span>
-                Add a trusted emergency contact now (optional). If added, both <strong>name</strong> and{' '}
-                <strong>phone number</strong> are required for SMS safety alerts.
-              </span>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+      {mode === 'register' ? (
+        <Card>
+          <CardHeader title="Rider Details" subtitle="All fields marked with * are required." />
+          <form onSubmit={form.handleSubmit(onRegister)} noValidate className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
+                <label htmlFor="display_name" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
+                  Full Name *
+                </label>
                 <input
-                  {...form.register('tc_name')}
+                  id="display_name"
+                  {...form.register('display_name')}
                   maxLength={80}
-                  placeholder="Contact name"
-                  aria-label="Trusted contact name"
-                  className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-xs"
+                  placeholder="e.g. Ravi Kumar"
+                  className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
                 />
-                {form.formState.errors.tc_name && (
-                  <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.tc_name.message}</p>
+                {form.formState.errors.display_name && (
+                  <p className="mt-1 text-xs text-[#B42318]">{form.formState.errors.display_name.message}</p>
                 )}
               </div>
+
               <div>
+                <label htmlFor="phone" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
+                  Phone Number *
+                </label>
                 <input
+                  id="phone"
                   type="tel"
                   inputMode="tel"
                   maxLength={16}
-                  {...form.register('tc_phone')}
-                  placeholder="Contact phone (+91…)"
-                  aria-label="Trusted contact phone"
-                  className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-xs"
+                  {...form.register('phone')}
+                  placeholder="+91 9876543210"
+                  className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
                 />
-                {form.formState.errors.tc_phone && (
-                  <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.tc_phone.message}</p>
+                {form.formState.errors.phone && (
+                  <p className="mt-1 text-xs text-[#B42318]">{form.formState.errors.phone.message}</p>
                 )}
               </div>
+
               <div>
+                <label htmlFor="pin" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
+                  4–6 Digit Sign-In PIN (optional)
+                </label>
                 <input
-                  type="email"
-                  maxLength={254}
-                  {...form.register('tc_email')}
-                  placeholder="Email (optional)"
-                  aria-label="Trusted contact email"
-                  className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-xs"
+                  id="pin"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  {...form.register('pin')}
+                  placeholder="Use on other devices"
+                  className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
                 />
-                {form.formState.errors.tc_email && (
-                  <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.tc_email.message}</p>
+                {form.formState.errors.pin && (
+                  <p className="mt-1 text-xs text-[#B42318]">{form.formState.errors.pin.message}</p>
                 )}
+              </div>
+
+              <div>
+                <label htmlFor="language" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
+                  Voice &amp; App Language
+                </label>
+                <select
+                  id="language"
+                  {...form.register('language')}
+                  className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
+                >
+                  <option value="hi">हिन्दी (Hindi)</option>
+                  <option value="en">English</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="home_zone_id" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
+                  Home City (optional)
+                </label>
+                <select
+                  id="home_zone_id"
+                  {...form.register('home_zone_id')}
+                  className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
+                >
+                  <option value="">Choose later</option>
+                  {zonesQuery.data?.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name} ({z.city}){z.is_hill ? ' • Hill' : ''}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
-            <label className="flex items-start gap-2 text-xs text-[#3F4441] cursor-pointer">
+
+            <div className="space-y-3 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-4">
+              <div className="flex items-start gap-2 text-xs text-[#3F4441]">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0E5A4E]" />
+                <span>
+                  Add a trusted emergency contact now (optional). If added, both <strong>name</strong> and{' '}
+                  <strong>phone number</strong> are required for SMS safety alerts.
+                </span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <input
+                    {...form.register('tc_name')}
+                    maxLength={80}
+                    placeholder="Contact name"
+                    aria-label="Trusted contact name"
+                    className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-xs"
+                  />
+                  {form.formState.errors.tc_name && (
+                    <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.tc_name.message}</p>
+                  )}
+                </div>
+                <div>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={16}
+                    {...form.register('tc_phone')}
+                    placeholder="Contact phone (+91…)"
+                    aria-label="Trusted contact phone"
+                    className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-xs"
+                  />
+                  {form.formState.errors.tc_phone && (
+                    <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.tc_phone.message}</p>
+                  )}
+                </div>
+                <div>
+                  <input
+                    type="email"
+                    maxLength={254}
+                    {...form.register('tc_email')}
+                    placeholder="Email (optional)"
+                    aria-label="Trusted contact email"
+                    className="min-h-[40px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-xs"
+                  />
+                  {form.formState.errors.tc_email && (
+                    <p className="mt-1 text-[11px] text-[#B42318]">{form.formState.errors.tc_email.message}</p>
+                  )}
+                </div>
+              </div>
+              <label className="flex items-start gap-2 text-xs text-[#3F4441] cursor-pointer">
+                <input
+                  type="checkbox"
+                  {...form.register('tc_consent')}
+                  className="mt-0.5 h-4 w-4 accent-[#0E5A4E]"
+                />
+                <span>I confirm this contact has agreed to receive safety alerts from Night Rider.</span>
+              </label>
+              {form.formState.errors.tc_consent && (
+                <p className="text-[11px] text-[#B42318]">{form.formState.errors.tc_consent.message}</p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 rounded-lg border border-[#C6DDD8] bg-[#EFF6F4] p-3 text-xs text-[#2B433E]">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#0E5A4E]" />
+              <span>Your profile is saved securely and you&apos;ll stay signed in on this device.</span>
+            </div>
+
+            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+              {submitting ? 'Creating Profile…' : 'Create Profile & Continue'}
+            </Button>
+          </form>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader
+            title="Welcome Back"
+            subtitle="Enter the phone number and PIN you set during registration or in Settings."
+          />
+          <form onSubmit={loginForm.handleSubmit(onLogin)} noValidate className="space-y-4">
+            <div>
+              <label htmlFor="login_phone" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
+                Phone Number *
+              </label>
               <input
-                type="checkbox"
-                {...form.register('tc_consent')}
-                className="mt-0.5 h-4 w-4 accent-[#0E5A4E]"
+                id="login_phone"
+                type="tel"
+                inputMode="tel"
+                maxLength={16}
+                {...loginForm.register('phone')}
+                placeholder="+91 9876543210"
+                className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
               />
-              <span>I confirm this contact has agreed to receive safety alerts from Night Rider.</span>
-            </label>
-            {form.formState.errors.tc_consent && (
-              <p className="text-[11px] text-[#B42318]">{form.formState.errors.tc_consent.message}</p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 rounded-lg border border-[#C6DDD8] bg-[#EFF6F4] p-3 text-xs text-[#2B433E]">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[#0E5A4E]" />
-            <span>Your profile is saved securely and you&apos;ll stay signed in on this device.</span>
-          </div>
-
-          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-            {submitting ? 'Creating Profile…' : 'Create Profile & Continue'}
-          </Button>
-        </form>
-      </Card>
+              {loginForm.formState.errors.phone && (
+                <p className="mt-1 text-xs text-[#B42318]">{loginForm.formState.errors.phone.message}</p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="login_pin" className="mb-1.5 block text-xs font-medium text-[#3F4441]">
+                4–6 Digit PIN *
+              </label>
+              <input
+                id="login_pin"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                {...loginForm.register('pin')}
+                placeholder="Enter your PIN"
+                className="min-h-[42px] w-full rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm"
+              />
+              {loginForm.formState.errors.pin && (
+                <p className="mt-1 text-xs text-[#B42318]">{loginForm.formState.errors.pin.message}</p>
+              )}
+            </div>
+            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+              {submitting ? 'Signing In…' : 'Sign In'}
+            </Button>
+          </form>
+        </Card>
+      )}
     </div>
   );
 }

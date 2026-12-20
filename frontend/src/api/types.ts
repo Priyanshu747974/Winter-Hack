@@ -64,6 +64,7 @@ export interface LegacyTrustedContact {
 export interface RiderCreate {
   display_name: string;
   phone: string;
+  pin?: string | null;
   language: Language;
   riding_speed_kmh: number;
   home_zone_id?: string | null;
@@ -73,15 +74,22 @@ export interface RiderCreate {
 export interface RiderUpdate {
   display_name?: string | null;
   phone?: string | null;
+  pin?: string | null;
   language?: Language | null;
   riding_speed_kmh?: number | null;
   home_zone_id?: string | null;
+}
+
+export interface RiderLogin {
+  phone: string;
+  pin: string;
 }
 
 export interface RiderOut {
   id: string;
   display_name: string;
   phone: string | null;
+  has_pin?: boolean;
   language: Language;
   riding_speed_kmh: number;
   home_zone_id: string | null;
@@ -161,6 +169,8 @@ export interface RiskScore {
   level: RiskLevel;
   dominant: HazardCategory;
   reasons: string[];
+  recommended_speed_kmh?: number | null;
+  speed_advice?: string | null;
 }
 
 export interface CurrentRiskOut {

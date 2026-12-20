@@ -8,6 +8,7 @@ import type {
   LegacyTrustedContact,
   RiderCreate,
   RiderCreatedOut,
+  RiderLogin,
   RiderOut,
   RiderUpdate,
   ShiftLogOut,
@@ -32,6 +33,10 @@ export const systemApi = {
 export const riderApi = {
   async createRider(payload: RiderCreate): Promise<RiderCreatedOut> {
     const { data } = await apiClient.post<RiderCreatedOut>(ENDPOINTS.riders, payload);
+    return data;
+  },
+  async loginRider(payload: RiderLogin): Promise<RiderCreatedOut> {
+    const { data } = await apiClient.post<RiderCreatedOut>(ENDPOINTS.riderLogin, payload);
     return data;
   },
   async getRider(riderId: string): Promise<RiderOut> {

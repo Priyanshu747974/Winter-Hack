@@ -384,36 +384,41 @@ export function WeatherRiskPage() {
         ) : null}
       </Card>
 
-      {/* Methodology */}
-      <Card>
-        <CardHeader
-          title="Scoring Methodology"
-          subtitle="Guidance estimates only — not scientifically validated guarantees."
-          action={<Info className="h-4 w-4 text-[#0E5A4E]" />}
-        />
-        {methodologyQuery.data ? (
-          <div className="space-y-4 text-xs text-[#3F4441]">
-            <div className="rounded-lg border border-[#E5E2D9] bg-[#F4F3EF] p-3 font-mono text-[#171918]">
-              {methodologyQuery.data.formula}
+      {/* Collapsible Methodology (clean for riders, expandable for judges/details) */}
+      <details className="group rounded-xl border border-[#DDDAD0] bg-white">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-[#171918] hover:bg-[#FAF9F6] rounded-xl">
+          <span className="flex items-center gap-2">
+            <Info className="h-4 w-4 text-[#0E5A4E]" />
+            How Risk Scores Are Calculated
+          </span>
+          <span className="text-xs font-medium text-[#5A5E5B] group-open:hidden">Show details</span>
+          <span className="hidden text-xs font-medium text-[#5A5E5B] group-open:inline">Hide details</span>
+        </summary>
+        <div className="border-t border-[#ECEAE3] p-5">
+          {methodologyQuery.data ? (
+            <div className="space-y-4 text-xs text-[#3F4441]">
+              <div className="rounded-lg border border-[#E5E2D9] bg-[#F4F3EF] p-3 font-mono text-[#171918]">
+                {methodologyQuery.data.formula}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {Object.entries(methodologyQuery.data.hazards).map(([k, desc]) => (
+                  <div key={k} className="rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3">
+                    <p className="font-semibold uppercase text-[#171918]">{k}</p>
+                    <p className="mt-1 leading-relaxed text-[#5A5E5B]">{desc}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="rounded-lg border border-[#F3CE85] bg-[#FEF3DD] p-3 text-[#704000]">
+                {methodologyQuery.data.disclaimer}
+              </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {Object.entries(methodologyQuery.data.hazards).map(([k, desc]) => (
-                <div key={k} className="rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3">
-                  <p className="font-semibold uppercase text-[#171918]">{k}</p>
-                  <p className="mt-1 leading-relaxed text-[#5A5E5B]">{desc}</p>
-                </div>
-              ))}
-            </div>
-            <p className="rounded-lg border border-[#F3CE85] bg-[#FEF3DD] p-3 text-[#704000]">
-              {methodologyQuery.data.disclaimer}
-            </p>
-          </div>
-        ) : methodologyQuery.isError ? (
-          <ErrorBanner error={methodologyQuery.error} onRetry={() => methodologyQuery.refetch()} />
-        ) : (
-          <LoadingState label="Loading methodology..." />
-        )}
-      </Card>
+          ) : methodologyQuery.isError ? (
+            <ErrorBanner error={methodologyQuery.error} onRetry={() => methodologyQuery.refetch()} />
+          ) : (
+            <LoadingState label="Loading details..." />
+          )}
+        </div>
+      </details>
     </div>
   );
 }

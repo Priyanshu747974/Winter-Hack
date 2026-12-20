@@ -7,43 +7,50 @@ import {
   Coffee,
   Crosshair,
   History,
-  Mic,
+  Map as MapIcon,
   Pause,
   Play,
   ShieldAlert,
   ShieldCheck,
   Square,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getErrorMessage } from '../api/errors';
+import { detectionApi } from '../api/services/detectionApi';
 import { alertApi } from '../api/services/hazardApi';
+import { riskApi } from '../api/services/riskApi';
 import { riderApi } from '../api/services/riderApi';
 import { safetyApi } from '../api/services/safetyApi';
-import { voiceApi } from '../api/services/voiceApi';
-import type { AlertStatus, VoiceWarningResponse } from '../api/types';
+import type { AlertStatus } from '../api/types';
 import { Button, Card, CardHeader } from '../components/common/Card';
-import { LocationPicker } from '../components/common/LocationPicker';
-import { AuthRequiredCard, EmptyState, LoadingState } from '../components/common/StateBanner';
+import { AuthRequiredCard, LoadingState } from '../components/common/StateBanner';
 import { AudioPlayButton } from '../components/voice/AudioPlayButton';
 import { EMERGENCY_DISCLAIMER } from '../constants/hazards';
 import { useRider } from '../context/RiderContext';
 import { formatDateTimeIST, formatTimeIST } from '../utils/format';
+import { isSpeechSynthesisSupported, speakWithBrowser } from '../utils/speech';
 
 export function SafetyPage() {
   const queryClient = useQueryClient();
-  const { riderId, hasToken, language, activeLocation, setActiveLocation, t } = useRider();
+  const { riderId, hasToken, language, activeLocation, t } = useRider();
 
   const [consentLocation, setConsentLocation] = useState(false);
   const [consentNotify, setConsentNotify] = useState(false);
   const [pauseMinutes, setPauseMinutes] = useState(15);
 
-  const [trackingEnabled, setTrackingEnabled] = useState(false);
+  const [trackingEnabled, setTrackingEnabled] = useState(true);
+  const [autoVoiceEnabled, setAutoVoiceEnabled] = useState(true);
   const [lastGpsNote, setLastGpsNote] = useState<string | null>(null);
+  const [lastSpokenNote, setLastSpokenNote] = useState<string | null>(null);
   const gpsTimerRef = useRef<number | null>(null);
+  const spokenHazardAtRef = useRef<Record<string, number>>({});
+  const spokenObstacleIdsRef = useRef<Set<string>>(new Set());
 
-  const [warningResp, setWarningResp] = useState<VoiceWarningResponse | null>(null);
   const [sosBusy, setSosBusy] = useState(false);
+  const [sosLiveLocationAt, setSosLiveLocationAt] = useState<string | null>(null);
 
   const sessionQuery = useQuery({
     queryKey: ['safety', 'active'],
@@ -54,6 +61,11 @@ export function SafetyPage() {
   });
 
   const activeSession = sessionQuery.data ?? null;
+
+  // Use the rider's actual live session coordinates first, falling back to selected location
+  const liveLat = activeSession?.last_lat ?? activeLocation?.lat ?? null;
+  const liveLon = activeSession?.last_lon ?? activeLocation?.lon ?? null;
+  const hasLiveCoords = liveLat !== null && liveLon !== null;
 
   const checkinsQuery = useQuery({
     queryKey: ['safety', 'checkins', 'pending'],
@@ -77,11 +89,78 @@ export function SafetyPage() {
     refetchInterval: 30_000,
   });
 
-  const phrasesQuery = useQuery({
-    queryKey: ['voice', 'phrases', language],
-    queryFn: () => voiceApi.getPhrases(language),
-    staleTime: 5 * 60_000,
+  // Real-time risk + nearby obstacles tracking the rider's moving coordinates
+  const liveRiskQuery = useQuery({
+    queryKey: ['risk', 'live-safety', liveLat, liveLon],
+    queryFn: () => riskApi.getCurrent({ lat: liveLat!, lon: liveLon! }),
+    enabled: Boolean(activeSession?.status === 'active' && hasLiveCoords),
+    refetchInterval: 30_000,
   });
+
+  const liveVisibilityM = liveRiskQuery.data?.risk.inputs.visibility_m ?? null;
+  const isLowVisibility = liveVisibilityM !== null && liveVisibilityM < 500;
+
+  const liveObstaclesQuery = useQuery({
+    queryKey: ['detections', 'nearby-safety', liveLat, liveLon, isLowVisibility],
+    queryFn: () =>
+      detectionApi.getNearby({
+        lat: liveLat!,
+        lon: liveLon!,
+        radius_m: 1500,
+        max_age_min: 30,
+        low_visibility: isLowVisibility,
+      }),
+    enabled: Boolean(activeSession?.status === 'active' && hasLiveCoords),
+    refetchInterval: 15_000,
+  });
+
+  // Automatically speak live hazard warnings & safe speed guidance during active safety session
+  useEffect(() => {
+    if (!activeSession || activeSession.status !== 'active' || !autoVoiceEnabled) return;
+    const risk = liveRiskQuery.data?.risk;
+    if (!risk || risk.ride_risk < 35) return;
+    const key = `${risk.dominant}_${risk.level}`;
+    const now = Date.now();
+    if (now - (spokenHazardAtRef.current[key] ?? 0) < 120_000) return;
+    spokenHazardAtRef.current[key] = now;
+
+    const speed = risk.recommended_speed_kmh ?? 30;
+    const hazardHi =
+      risk.dominant === 'fog'
+        ? 'कोहरा'
+        : risk.dominant === 'ice'
+          ? 'बर्फ और फिसलन'
+          : risk.dominant === 'chill'
+            ? 'तेज़ ठंड'
+            : risk.dominant === 'snow'
+              ? 'बर्फबारी'
+              : 'वायु प्रदूषण';
+    const text =
+      language === 'hi'
+        ? `सावधान! ${hazardHi} का जोखिम ${risk.ride_risk} है। गति ${speed} किलोमीटर प्रति घंटा से कम रखें।`
+        : `Caution! ${risk.dominant} risk is ${risk.ride_risk} out of 100. Keep your speed below ${speed} kilometers per hour.`;
+    setLastSpokenNote(text);
+    if (isSpeechSynthesisSupported()) {
+      void speakWithBrowser(text, language).catch(() => {});
+    }
+  }, [activeSession, autoVoiceEnabled, liveRiskQuery.data, language]);
+
+  // Automatically speak approaching obstacles during active safety session
+  useEffect(() => {
+    if (!activeSession || activeSession.status !== 'active' || !autoVoiceEnabled) return;
+    const items = liveObstaclesQuery.data?.detections ?? [];
+    for (const det of items) {
+      if (spokenObstacleIdsRef.current.has(det.id)) continue;
+      spokenObstacleIdsRef.current.add(det.id);
+      const text = language === 'hi' ? det.warning_text_hi : det.warning_text_en;
+      setLastSpokenNote(text);
+      toast.warning(text);
+      if (isSpeechSynthesisSupported()) {
+        void speakWithBrowser(text, language).catch(() => {});
+      }
+      break;
+    }
+  }, [activeSession, autoVoiceEnabled, liveObstaclesQuery.data, language]);
 
   const refreshSafety = () => {
     queryClient.invalidateQueries({ queryKey: ['safety'] });
@@ -93,10 +172,12 @@ export function SafetyPage() {
       safetyApi.startSession({
         consent_location: consentLocation,
         consent_notify_contacts: consentNotify,
-        lat: activeLocation?.lat,
-        lon: activeLocation?.lon,
       }),
     onSuccess: (s) => {
+      spokenHazardAtRef.current = {};
+      spokenObstacleIdsRef.current.clear();
+      setLastSpokenNote(null);
+      setTrackingEnabled(true);
       toast.success(`Safety session started. First check-in at ${formatTimeIST(s.next_checkin_at)}.`);
       refreshSafety();
     },
@@ -104,10 +185,12 @@ export function SafetyPage() {
   });
 
   const pauseMutation = useMutation({
-    mutationFn: (kind: 'pause' | 'break') =>
-      kind === 'pause'
-        ? safetyApi.pauseSession(activeSession!.id, pauseMinutes)
-        : safetyApi.breakSession(activeSession!.id, pauseMinutes),
+    mutationFn: (kind: 'pause' | 'break') => {
+      const safeMin = Number.isFinite(pauseMinutes) ? Math.max(1, Math.round(pauseMinutes)) : 15;
+      return kind === 'pause'
+        ? safetyApi.pauseSession(activeSession!.id, Math.min(safeMin, 120))
+        : safetyApi.breakSession(activeSession!.id, Math.min(safeMin, 60));
+    },
     onSuccess: (s) => {
       setTrackingEnabled(false);
       toast.success(`Session ${s.status.replace('_', ' ')}.`);
@@ -129,6 +212,8 @@ export function SafetyPage() {
     mutationFn: () => safetyApi.endSession(activeSession!.id),
     onSuccess: () => {
       setTrackingEnabled(false);
+      setLastSpokenNote(null);
+      setLastGpsNote(null);
       toast.success('Safety session ended.');
       refreshSafety();
     },
@@ -154,25 +239,6 @@ export function SafetyPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const voiceWarningMutation = useMutation({
-    mutationFn: () => {
-      if (!activeLocation) throw new Error('Select any location in India first.');
-      return voiceApi.getWarnings({
-        lat: activeLocation.lat,
-        lon: activeLocation.lon,
-        language,
-        include_audio: true,
-      });
-    },
-    onSuccess: (data) => {
-      setWarningResp(data);
-      if (data.warnings.length === 0) {
-        toast.info('No urgent voice warnings right now.');
-      }
-    },
-    onError: (err) => toast.error(getErrorMessage(err)),
-  });
-
   const sendOneLocationUpdate = async () => {
     if (!navigator.geolocation || !activeSession || activeSession.status !== 'active') return;
     navigator.geolocation.getCurrentPosition(
@@ -194,7 +260,7 @@ export function SafetyPage() {
               ? `Updated (${out.moved ? 'moving' : 'stationary'}${out.concern !== 'none' ? ` • ${out.concern.replace('_', ' ')}` : ''})`
               : out.note || 'Location update skipped.',
           );
-          if (out.open_checkin) refreshSafety();
+          refreshSafety();
         } catch (err) {
           setLastGpsNote(`Failed: ${getErrorMessage(err)}`);
         }
@@ -227,6 +293,40 @@ export function SafetyPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackingEnabled, activeSession?.id, activeSession?.status]);
+
+  const openSosAlert =
+    alertsQuery.data?.find(
+      (a) => a.status === 'pending' || a.status === 'notified' || a.status === 'acknowledged',
+    ) ?? null;
+
+  useEffect(() => {
+    if (!openSosAlert || !navigator.geolocation) {
+      setSosLiveLocationAt(null);
+      return;
+    }
+    const pushAlertLocation = () => {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            await alertApi.updateLocation(
+              openSosAlert.id,
+              Number(pos.coords.latitude.toFixed(6)),
+              Number(pos.coords.longitude.toFixed(6)),
+            );
+            setSosLiveLocationAt(new Date().toISOString());
+          } catch {
+            // retry on next interval
+          }
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 8000 },
+      );
+    };
+    pushAlertLocation();
+    const timer = window.setInterval(pushAlertLocation, 15_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openSosAlert?.id]);
 
   const handleManualSos = async () => {
     if (!riderId) {
@@ -269,12 +369,15 @@ export function SafetyPage() {
     }
   };
 
+  const liveRisk = liveRiskQuery.data?.risk;
+  const nearbyObsCount = liveObstaclesQuery.data?.count ?? 0;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">Safety &amp; Voice</h1>
+        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#171918]">Live Safety Session</h1>
         <p className="mt-1 text-sm text-[#5A5E5B]">
-          Check-in sessions, live location monitoring, SOS alerts, and spoken Hindi/English warnings.
+          Hands-free hazard alerts, inactivity monitoring, check-ins, and emergency SOS.
         </p>
       </div>
 
@@ -287,6 +390,7 @@ export function SafetyPage() {
         <AuthRequiredCard />
       ) : (
         <>
+          {/* Urgent Pending Check-ins */}
           {checkinsQuery.data && checkinsQuery.data.length > 0 && (
             <div className="space-y-3">
               {checkinsQuery.data.map((c) => (
@@ -333,11 +437,11 @@ export function SafetyPage() {
             </div>
           )}
 
-          {/* Safety Session */}
+          {/* Session Card */}
           <Card>
             <CardHeader
-              title="Safety Session"
-              subtitle="Periodic check-in and inactivity escalation assistant"
+              title="Safety Monitoring"
+              subtitle="Periodic check-in and inactivity escalation to trusted contacts"
               action={
                 activeSession && (
                   <span className="rounded-full border border-[#B2DFC5] bg-[#E7F5ED] px-3 py-1 text-xs font-semibold uppercase text-[#14653A]">
@@ -360,8 +464,8 @@ export function SafetyPage() {
                       className="mt-0.5 h-4 w-4 accent-[#0E5A4E]"
                     />
                     <span className="text-[#171918]">
-                      <strong>Location Consent (Required):</strong> My location may be checked while this
-                      session is active. Tracking stops when I pause, end the session, or close the app.
+                      <strong>Location Consent (Required):</strong> Track my GPS position while this session
+                      is active. Stops when I pause, end the session, or close the tab.
                     </span>
                   </label>
                   <label className="flex items-start gap-2.5 cursor-pointer">
@@ -372,8 +476,8 @@ export function SafetyPage() {
                       className="mt-0.5 h-4 w-4 accent-[#0E5A4E]"
                     />
                     <span className="text-[#171918]">
-                      <strong>Trusted-Contact Alerts (Optional):</strong> Notify my active trusted contacts if
-                      I do not answer check-ins.
+                      <strong>Trusted-Contact Alerts (Optional):</strong> Alert my active emergency contacts
+                      if I miss check-ins or stop moving without responding.
                     </span>
                   </label>
                 </div>
@@ -398,9 +502,13 @@ export function SafetyPage() {
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
                   <div className="rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3">
-                    <p className="text-[#5A5E5B]">Started</p>
+                    <p className="text-[#5A5E5B]">Live Risk / Speed</p>
                     <p className="mt-1 font-semibold text-[#171918]">
-                      {formatDateTimeIST(activeSession.started_at)}
+                      {liveRisk
+                        ? `${liveRisk.ride_risk}/100 • ≤ ${liveRisk.recommended_speed_kmh ?? 40} km/h`
+                        : hasLiveCoords
+                          ? 'Checking…'
+                          : 'Waiting for GPS'}
                     </p>
                   </div>
                   <div className="rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3">
@@ -410,37 +518,61 @@ export function SafetyPage() {
                     </p>
                   </div>
                   <div className="rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3">
-                    <p className="text-[#5A5E5B]">Last Confirmed</p>
+                    <p className="text-[#5A5E5B]">Nearby Obstacles</p>
                     <p className="mt-1 font-semibold text-[#171918]">
-                      {formatTimeIST(activeSession.last_confirmed_at)}
+                      {hasLiveCoords ? `${nearbyObsCount} within 1.5 km` : '—'}
                     </p>
                   </div>
                   <div className="rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3">
-                    <p className="text-[#5A5E5B]">Notifiable Contacts</p>
+                    <p className="text-[#5A5E5B]">Emergency Contacts</p>
                     <p className="mt-1 font-semibold text-[#171918]">{activeSession.notifiable_contacts}</p>
                   </div>
                 </div>
 
                 {activeSession.status === 'active' && (
-                  <div className="flex flex-col gap-3 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="text-xs">
-                      <p className="font-semibold text-[#171918]">Live Location Updates</p>
-                      <p className="mt-0.5 text-[#5A5E5B]">
-                        Keep this tab open while riding for automatic 30-second checks.
-                      </p>
-                      {lastGpsNote && <p className="mt-1 font-medium text-[#0E5A4E]">{lastGpsNote}</p>}
-                    </div>
-                    <div className="flex flex-wrap gap-2 shrink-0">
-                      <Button size="sm" variant="secondary" onClick={sendOneLocationUpdate}>
-                        <Crosshair className="h-3.5 w-3.5" /> Send Now
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={trackingEnabled ? 'danger' : 'primary'}
-                        onClick={() => setTrackingEnabled((v) => !v)}
-                      >
-                        {trackingEnabled ? 'Stop Auto-Send' : 'Auto-Send (30s)'}
-                      </Button>
+                  <div className="rounded-lg border border-[#C6DDD8] bg-[#EFF6F4] p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="text-xs">
+                        <p className="font-semibold text-[#171918]">Live GPS &amp; Voice Co-Pilot</p>
+                        <p className="mt-0.5 text-[#3F4441]">
+                          Automatically speaks hazard, safe speed, and nearby obstacle alerts as you move.
+                          Keep this tab open while riding.
+                        </p>
+                        {lastGpsNote && <p className="mt-1 font-medium text-[#0E5A4E]">{lastGpsNote}</p>}
+                        {lastSpokenNote && (
+                          <p className="mt-1 text-[#704000]">Last spoken: {lastSpokenNote}</p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setAutoVoiceEnabled((v) => !v)}
+                        >
+                          {autoVoiceEnabled ? (
+                            <Volume2 className="h-3.5 w-3.5 text-[#0E5A4E]" />
+                          ) : (
+                            <VolumeX className="h-3.5 w-3.5" />
+                          )}
+                          Voice: {autoVoiceEnabled ? 'ON' : 'OFF'}
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={sendOneLocationUpdate}>
+                          <Crosshair className="h-3.5 w-3.5" /> Ping GPS
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={trackingEnabled ? 'secondary' : 'primary'}
+                          onClick={() => setTrackingEnabled((v) => !v)}
+                        >
+                          {trackingEnabled ? 'Pause Auto-GPS' : 'Enable Auto-GPS'}
+                        </Button>
+                        <Link
+                          to="/routes"
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#0E5A4E] px-3 text-xs font-medium text-white hover:bg-[#0A463D]"
+                        >
+                          <MapIcon className="h-3.5 w-3.5" /> Route Map
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -449,20 +581,25 @@ export function SafetyPage() {
                   <input
                     type="number"
                     min={1}
-                    max={240}
+                    max={120}
                     value={pauseMinutes}
                     onChange={(e) => setPauseMinutes(Number(e.target.value))}
                     aria-label="Pause or break duration in minutes"
                     className="min-h-[36px] w-20 rounded-lg border border-[#D6D3C9] bg-white px-3 text-sm text-[#171918]"
                   />
-                  <span className="text-xs text-[#5A5E5B]">min</span>
+                  <span className="text-xs text-[#5A5E5B]">min (break max 60, pause max 120)</span>
                   {activeSession.status === 'active' ? (
                     <>
                       <Button
                         variant="secondary"
                         size="sm"
                         onClick={() => pauseMutation.mutate('pause')}
-                        disabled={pauseMutation.isPending || pauseMinutes < 1 || pauseMinutes > 240}
+                        disabled={
+                          pauseMutation.isPending ||
+                          !Number.isFinite(pauseMinutes) ||
+                          pauseMinutes < 1 ||
+                          pauseMinutes > 120
+                        }
                       >
                         <Pause className="h-3.5 w-3.5" /> {t.safety.pause}
                       </Button>
@@ -470,7 +607,12 @@ export function SafetyPage() {
                         variant="secondary"
                         size="sm"
                         onClick={() => pauseMutation.mutate('break')}
-                        disabled={pauseMutation.isPending || pauseMinutes < 1 || pauseMinutes > 240}
+                        disabled={
+                          pauseMutation.isPending ||
+                          !Number.isFinite(pauseMinutes) ||
+                          pauseMinutes < 1 ||
+                          pauseMinutes > 60
+                        }
                       >
                         <Coffee className="h-3.5 w-3.5" /> {t.safety.takeBreak}
                       </Button>
@@ -499,15 +641,15 @@ export function SafetyPage() {
                   <div className="space-y-2 border-t border-[#ECEAE3] pt-4">
                     <p className="flex items-center gap-1.5 text-xs font-semibold text-[#3F4441]">
                       <History className="h-3.5 w-3.5 text-[#0E5A4E]" />
-                      Session Timeline ({eventsQuery.data.length})
+                      Activity ({eventsQuery.data.length})
                     </p>
-                    <div className="max-h-44 space-y-1.5 overflow-y-auto text-xs">
+                    <div className="max-h-40 space-y-1.5 overflow-y-auto text-xs">
                       {eventsQuery.data.map((ev) => (
                         <div
                           key={ev.id}
                           className="flex items-center justify-between rounded-md bg-[#FAF9F6] px-3 py-2"
                         >
-                          <span className="font-medium text-[#171918]">
+                          <span className="capitalize font-medium text-[#171918]">
                             {ev.event_type.replaceAll('_', ' ')}
                           </span>
                           <span className="text-[#5A5E5B]">{formatDateTimeIST(ev.created_at)}</span>
@@ -520,17 +662,22 @@ export function SafetyPage() {
             )}
           </Card>
 
-          {/* Manual SOS + Alert History */}
+          {/* Manual SOS + Live Location Streaming */}
           <Card className="border-[#F4B4AE] bg-[#FEECEB]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-[#B42318]" />
                 <div>
-                  <h2 className="text-sm font-bold text-[#7A1B14]">Manual SOS Alert</h2>
+                  <h2 className="text-sm font-bold text-[#7A1B14]">Emergency SOS</h2>
                   <p className="mt-0.5 text-xs text-[#912018]">
-                    Records an urgent alert with your location. In a real emergency, always call{' '}
-                    <strong>112</strong>.
+                    Alerts emergency contacts and streams your live GPS until marked safe. In a real
+                    emergency, always call <strong>112</strong>.
                   </p>
+                  {openSosAlert && sosLiveLocationAt && (
+                    <p className="mt-1 text-[11px] font-medium text-[#7A1B14]">
+                      Live SOS location shared at {formatTimeIST(sosLiveLocationAt)}
+                    </p>
+                  )}
                 </div>
               </div>
               <Button variant="danger" onClick={handleManualSos} disabled={sosBusy}>
@@ -542,7 +689,8 @@ export function SafetyPage() {
               <div className="mt-4 space-y-2 border-t border-[#F4B4AE] pt-3">
                 <p className="text-xs font-semibold text-[#7A1B14]">Recent Alerts</p>
                 {alertsQuery.data.slice(0, 5).map((a) => {
-                  const isOpen = a.status === 'pending' || a.status === 'notified' || a.status === 'acknowledged';
+                  const isOpen =
+                    a.status === 'pending' || a.status === 'notified' || a.status === 'acknowledged';
                   return (
                     <div
                       key={a.id}
@@ -593,88 +741,6 @@ export function SafetyPage() {
           </Card>
         </>
       )}
-
-      {/* Voice Warnings (Any location in India!) */}
-      <Card>
-        <CardHeader
-          title="Voice Warnings"
-          subtitle="Spoken Hindi or English hazard warnings for any location in India"
-          action={<Mic className="h-4 w-4 text-[#0E5A4E]" />}
-        />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-          <div className="flex-1">
-            <LocationPicker id="voice-location" value={activeLocation} onChange={setActiveLocation} />
-          </div>
-          <Button
-            onClick={() => voiceWarningMutation.mutate()}
-            disabled={!hasToken || !activeLocation || voiceWarningMutation.isPending}
-          >
-            <Volume2 className="h-4 w-4" />
-            {t.voice.getWarnings}
-          </Button>
-        </div>
-        {!hasToken && (
-          <p className="mt-2 text-xs text-[#925400]">
-            Create your rider profile to hear personalized voice warnings.
-          </p>
-        )}
-
-        {warningResp && (
-          <div className="mt-4 space-y-2.5">
-            {warningResp.warnings.length === 0 ? (
-              <EmptyState
-                title="No active voice warnings"
-                description="All hazard scores are currently below the spoken alert threshold."
-              />
-            ) : (
-              warningResp.warnings.map((w) => (
-                <div
-                  key={w.key}
-                  className="flex flex-col gap-3 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="rounded bg-[#EFF6F4] px-2 py-0.5 font-semibold uppercase text-[#0E5A4E]">
-                        {w.hazard}
-                      </span>
-                      {w.score !== null && <span className="text-[#5A5E5B]">Score: {w.score}/100</span>}
-                    </div>
-                    <p className="mt-1.5 text-sm font-medium text-[#171918]">{w.text}</p>
-                  </div>
-                  <AudioPlayButton item={w} />
-                </div>
-              ))
-            )}
-          </div>
-        )}
-      </Card>
-
-      {/* Quick Safety Phrases */}
-      <Card>
-        <CardHeader title="Quick Safety Phrases" subtitle="Tap to listen to common riding reminders" />
-        {phrasesQuery.isLoading ? (
-          <LoadingState label="Loading phrases..." />
-        ) : phrasesQuery.data && phrasesQuery.data.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {phrasesQuery.data.map((p) => (
-              <div
-                key={p.key}
-                className="flex items-center justify-between gap-3 rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] p-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#5A5E5B]">
-                    {p.key.replaceAll('_', ' ')}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#171918]">{p.text}</p>
-                </div>
-                <AudioPlayButton item={p} compact />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState title="No phrases available" description="Could not load voice reminders." />
-        )}
-      </Card>
     </div>
   );
 }

@@ -99,7 +99,11 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
-      onUnauthorizedCallback?.();
+      const reqUrl = error.config?.url ?? '';
+      const sentAuth = Boolean(error.config?.headers?.Authorization);
+      if (sentAuth && !reqUrl.includes('/riders/login')) {
+        onUnauthorizedCallback?.();
+      }
     }
     return Promise.reject(error);
   },

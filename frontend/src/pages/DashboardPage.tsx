@@ -37,7 +37,8 @@ export function DashboardPage() {
     queryKey: ['weather', 'current', activeLocation?.lat, activeLocation?.lon],
     queryFn: () => weatherApi.getCurrent({ lat: activeLocation!.lat, lon: activeLocation!.lon }),
     enabled: hasLoc,
-    staleTime: 60_000,
+    staleTime: 25_000,
+    refetchInterval: 30_000,
   });
 
   const riskQuery = useQuery({
@@ -49,7 +50,8 @@ export function DashboardPage() {
         riding_speed_kmh: ridingSpeed,
       }),
     enabled: hasLoc,
-    staleTime: 60_000,
+    staleTime: 25_000,
+    refetchInterval: 30_000,
   });
 
   const shiftQuery = useQuery({
@@ -177,17 +179,32 @@ export function DashboardPage() {
                       <p className="mt-2 text-xs text-[#5A5E5B]">
                         {t.risk.mainHazard}:{' '}
                         <strong className="uppercase text-[#171918]">
-                          {riskQuery.data.risk.dominant}
+                          {riskQuery.data.risk.ride_risk === 0
+                            ? language === 'hi'
+                              ? 'कोई नहीं'
+                              : 'None'
+                            : riskQuery.data.risk.dominant}
                         </strong>
                       </p>
                     </div>
                     <div className="text-right text-xs text-[#5A5E5B]">
-                      <p>Feels like riding</p>
-                      <p className="mt-1 text-2xl font-semibold tabular-nums text-[#171918]">
-                        {formatNumber(riskQuery.data.risk.feels_like_riding_c, 1, '°C')}
+                      <p>Suggested Safe Speed</p>
+                      <p className="mt-1 text-2xl font-bold tabular-nums text-[#0E5A4E]">
+                        {riskQuery.data.risk.recommended_speed_kmh !== null &&
+                        riskQuery.data.risk.recommended_speed_kmh !== undefined
+                          ? `≤ ${riskQuery.data.risk.recommended_speed_kmh} km/h`
+                          : '—'}
+                      </p>
+                      <p className="mt-1 text-[11px] text-[#5A5E5B]">
+                        Feels like {formatNumber(riskQuery.data.risk.feels_like_riding_c, 1, '°C')}
                       </p>
                     </div>
                   </div>
+                  {riskQuery.data.risk.speed_advice && (
+                    <p className="rounded-lg border border-[#E5E2D9] bg-[#FAF9F6] px-3 py-2 text-xs text-[#3F4441]">
+                      {riskQuery.data.risk.speed_advice}
+                    </p>
+                  )}
                   <Link
                     to="/weather"
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E5A4E] hover:underline"
@@ -353,7 +370,7 @@ export function DashboardPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { to: '/routes', icon: MapIcon, title: 'Plan Route', sub: 'Compare road risk' },
-              { to: '/safety', icon: Mic, title: 'Voice Alerts', sub: 'Hindi & English' },
+              { to: '/safety', icon: Mic, title: 'Live Safety', sub: 'Check-ins & voice' },
               { to: '/hazards', icon: AlertTriangle, title: 'Report Hazard', sub: 'Tap or voice' },
               { to: '/detections', icon: ShieldCheck, title: 'Obstacle Camera', sub: 'On-device detector' },
             ].map((item) => {
